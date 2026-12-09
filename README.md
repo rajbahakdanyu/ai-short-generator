@@ -53,6 +53,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - Use **Export MP4** to render and download the video. The saved project and MP4 live under `output/studio-*/`. Use the soundtrack volume control to set its level in preview and export.
 - Turn off **Burn captions into MP4** in the Scenes panel for a clean video. This saved project setting affects both preview and export without deleting captions. The preview's caption icon still hides captions only in the preview.
 - Expand **Caption appearance** to choose Classic, Documentary, Bold social, or Minimal subtitles. Adjust the system font, size, text colour, outline, and position for the whole project. Styles are saved with projects and editable drafts and are shared by preview and export. Choosing another preset resets the overrides; **Reset caption appearance** restores the original look.
+- Open **Safe-area guide settings** beside the preview caption button to show a guide and adjust its four margins. Guides follow the video in fullscreen and never appear in exports.
 
 **Project → Open project folder** opens a folder containing `storyboard.json` or a prepared `project.json` and `assets/`. For a prepared project, Studio reuses the narration, captions, and scene lengths when exporting. For a storyboard, put the referenced stills and clips inside the selected folder.
 
@@ -92,6 +93,12 @@ The same optional `captionStyle` object works in CLI storyboards and prepared pr
 ```
 
 All fields are optional. Font sizes support 28-120 pixels, outlines 0-8 pixels, and edge offsets 0-800 pixels. Position is `top`, `middle`, or `bottom`; the edge offset is ignored for `middle`. SRT/VTT files remain plain caption text with timing rather than carrying the video's appearance.
+
+### Safe-area guides
+
+Guides are off by default. Each margin supports 0-45% of the video width or height, keeping a non-empty safe region even at the largest settings. The suggested margins are a starting point, not official TikTok, Reels, or Shorts specifications: platform controls, caption lengths, and layouts change. Check your intended publishing app before relying on a placement.
+
+These are temporary preview preferences, independent of the project and its caption appearance. They reset on reload and are not saved in project files or editable drafts. Guides scale with the video, including fullscreen, and do not block playback controls.
 
 ### Download subtitles
 

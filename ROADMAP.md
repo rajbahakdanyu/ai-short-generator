@@ -51,7 +51,22 @@ round trips, and different actual rendered frames for custom styles. Browser
 checks cover keyboard controls, wrapping, persistence after reload, and editable
 draft-to-export round trips.
 
-**Next milestone:** #23 safe-area guides, then the #1 alignment-engine decision.
+## Safe-area guides
+
+**Completed: #23, configurable preview-only guides.**
+
+An opt-in overlay follows the preview canvas, including fullscreen. Four
+percentage margins can be adjusted and reset; the default margins are suggestions,
+not official platform specifications. Guide settings are temporary preview state,
+not project metadata, and reset on reload. The export composition remains separate
+from the browser-only overlay.
+
+Verification covers the render-tree boundary, keyboard adjustments and reset,
+non-empty maximum-margin bounds, 320px-wide controls, both preview scopes,
+fullscreen alignment, playback, and reset after reload. The same frame from two
+actual MP4 exports, made with guides off and on, is identical.
+
+**Next milestone:** the #1 alignment-engine decision.
 Other entries below remain planned, not implemented.
 
 ## Delivery rules

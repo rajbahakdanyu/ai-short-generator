@@ -1,12 +1,18 @@
-import {ActionIcon, SegmentedControl} from '@mantine/core';
+import {ActionIcon, Group, SegmentedControl} from '@mantine/core';
 import {Player, type PlayerRef} from '@remotion/player';
 import {Captions, Film} from 'lucide-react';
 import {memo, useEffect, useRef, useState} from 'react';
 import type {CaptionStyle} from '../../src/caption-style.ts';
-import {type PlaybackProps, Short, shortHeight, shortWidth} from '../../src/composition.tsx';
+import {shortHeight, shortWidth} from '../../src/composition.tsx';
 import {FPS} from '../../src/timing.ts';
 import {assetUrl} from '../assets.ts';
 import {type Asset, captionsFor, type DraftScene, framesFor} from '../model.ts';
+import {
+  PreviewComposition,
+  type PreviewCompositionProps,
+  SafeAreaSettings,
+  suggestedSafeArea,
+} from './safe-area-guides.tsx';
 
 export function useAsset(asset?: Asset) {
   const source = asset?.source;
@@ -49,6 +55,8 @@ export function Preview({
 }) {
   const [scope, setScope] = useState<'full' | 'scene'>('full');
   const [captions, setCaptions] = useState(true);
+  const [guides, setGuides] = useState(false);
+  const [safeArea, setSafeArea] = useState(suggestedSafeArea);
   const player = useRef<PlayerRef>(null);
   const [urls, setUrls] = useState<Map<Blob, string>>(new Map());
   const objectUrls = useRef<Map<Blob, string>>(new Map());
@@ -82,8 +90,9 @@ export function Preview({
   const start =
     scope === 'scene' ? 0 : scenes.slice(0, selectedIndex).reduce((sum, item) => sum + framesFor(item), 0);
   const visible = scope === 'scene' ? [scenes[selectedIndex]] : scenes;
-  const inputProps: PlaybackProps = {
+  const inputProps: PreviewCompositionProps = {
     preview: true,
+    safeArea: guides ? safeArea : undefined,
     firstIndex: scope === 'scene' ? selectedIndex : 0,
     showCaptions: showCaptions !== false && captions,
     captionStyle,
@@ -124,22 +133,30 @@ export function Preview({
           value={scope}
           onChange={(value) => setScope(value === 'scene' ? 'scene' : 'full')}
         />
-        <ActionIcon
-          variant="subtle"
-          aria-label="Toggle preview captions"
-          aria-pressed={showCaptions !== false && captions}
-          disabled={showCaptions === false}
-          title="Preview only. Use Burn captions into MP4 to change the exported video."
-          onClick={() => setCaptions(!captions)}
-        >
-          <Captions size={18} />
-        </ActionIcon>
+        <Group gap={4} wrap="nowrap">
+          <ActionIcon
+            variant="subtle"
+            aria-label="Toggle preview captions"
+            aria-pressed={showCaptions !== false && captions}
+            disabled={showCaptions === false}
+            title="Preview only. Use Burn captions into MP4 to change the exported video."
+            onClick={() => setCaptions(!captions)}
+          >
+            <Captions size={18} />
+          </ActionIcon>
+          <SafeAreaSettings
+            enabled={guides}
+            setEnabled={setGuides}
+            margins={safeArea}
+            setMargins={setSafeArea}
+          />
+        </Group>
       </div>
       <div className="monitor-stage">
         <Player
           key={playerKey}
           ref={player}
-          component={Short}
+          component={PreviewComposition}
           inputProps={inputProps}
           compositionWidth={shortWidth}
           compositionHeight={shortHeight}

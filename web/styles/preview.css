@@ -10,9 +10,11 @@
 .monitor-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   background: var(--panel);
-  height: 42px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 6px 14px;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
   font-size: 12px;
@@ -33,6 +35,31 @@
 }
 .monitor-stage:fullscreen {
   height: 100%;
+}
+.safe-area-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.safe-area-frame {
+  position: absolute;
+  border: 4px dashed #67e8f9;
+  box-shadow: 0 0 0 4000px #03050d50;
+}
+.safe-area-frame :where(span) {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  color: #67e8f9;
+  background: #03050de6;
+  font:
+    600 28px / 1.2 "Helvetica Neue",
+    Arial,
+    sans-serif;
 }
 .thumbnail {
   flex: 0 0 auto;
