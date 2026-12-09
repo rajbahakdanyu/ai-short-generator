@@ -9,6 +9,8 @@ import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
+import {toWav} from '../src/media.ts';
+import {mixAudio} from '../src/mix-audio.ts';
 import {narrationText, projectSchema} from '../src/project.ts';
 import {applyPronunciations} from '../src/pronunciation.ts';
 import {paidProviders, setting} from '../src/providers/config.ts';
@@ -40,6 +42,7 @@ import {
   runLocalJob,
 } from './pipelines.ts';
 import {
+  audioMixRequest,
   localGenerationRequest,
   localMode,
   localPrepareRequest,
@@ -199,6 +202,41 @@ async function previewVoice(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+async function previewAudioMix(req: IncomingMessage, res: ServerResponse) {
+  const form = await parseUpload(req);
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  res.once('close', cancel);
+  try {
+    if (res.destroyed) controller.abort();
+    const input = audioMixRequest.parse(JSON.parse(String(form.fields.get('request'))));
+    const scenes = [];
+    for (const [index, scene] of input.scenes.entries()) {
+      controller.signal.throwIfAborted();
+      let audio: string | undefined;
+      if (form.files.has(`voice-${index}`)) {
+        audio = join(form.directory, `voice-${index}.wav`);
+        await toWav(uploadPart(form, `voice-${index}`), audio, 120, controller.signal);
+      }
+      scenes.push({...scene, audio});
+    }
+    let music: string | undefined;
+    if (form.files.has('music')) {
+      music = join(form.directory, 'music.wav');
+      await toWav(uploadPart(form, 'music'), music, 600, controller.signal);
+    }
+    const output = join(form.directory, 'mix.wav');
+    await mixAudio({...input, scenes, music}, output, controller.signal);
+    const audio = await readFile(output);
+    controller.signal.throwIfAborted();
+    res.writeHead(200, {'Content-Type': 'audio/wav', 'Cache-Control': 'no-store'});
+    res.end(audio);
+  } finally {
+    res.off('close', cancel);
+    await form.cleanup();
+  }
+}
+
 async function sendJobResource(
   req: IncomingMessage,
   res: ServerResponse,
@@ -245,10 +283,14 @@ export function studioApi(): Plugin {
     json(res, 202, {id: runner.start(pending)});
   }
 
-  async function voice(req: IncomingMessage, res: ServerResponse) {
+  async function preview(
+    req: IncomingMessage,
+    res: ServerResponse,
+    prepare: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
+  ) {
     if (!runner.claim()) return busy(res);
     try {
-      await previewVoice(req, res);
+      await prepare(req, res);
     } finally {
       runner.release();
     }
@@ -275,7 +317,8 @@ export function studioApi(): Plugin {
       return id && !resource ? removeJob(res, id) : json(res, 404, {error: 'Job not found.'});
     if (id && resource === 'cancel' && runner.cancel(id)) return json(res, 202, {});
     if (id && resource === 'resume') return launch(res, () => resumeJob(req, id));
-    if (path === '/api/studio/voice') return voice(req, res);
+    if (path === '/api/studio/voice') return preview(req, res, previewVoice);
+    if (path === '/api/studio/audio-mix') return preview(req, res, previewAudioMix);
     if (path === '/api/studio/local') return launch(res, () => startLocal(req));
     if (path === '/api/studio/paid') return launch(res, () => startPaid(req));
     if (path === '/api/studio/export') return launch(res, () => startExport(req));

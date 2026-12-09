@@ -54,9 +54,9 @@ export function assetUrl(source: string) {
   return source.startsWith('sample:') ? (sampleFiles[`../demo/${source.slice(7)}`] ?? source) : source;
 }
 
-export async function assetBlob(asset: Asset) {
+export async function assetBlob(asset: Asset, signal?: AbortSignal) {
   if (typeof asset.source !== 'string') return asset.source;
-  const response = await fetch(assetUrl(asset.source));
+  const response = await fetch(assetUrl(asset.source), {signal});
   if (!response.ok) throw new Error(`Could not read ${asset.name}.`);
   return response.blob();
 }

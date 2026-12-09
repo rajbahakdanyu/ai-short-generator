@@ -1,3 +1,4 @@
+import type {AudioMix} from '../src/audio-mix.ts';
 import type {CaptionStyle} from '../src/caption-style.ts';
 import type {KokoroVoice} from '../src/kokoro-voices.ts';
 import type {Scene} from '../src/project.ts';
@@ -27,6 +28,7 @@ export type Draft = {
   musicVolume?: number;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
+  audioMix?: AudioMix;
   pronunciations?: Pronunciation[];
 };
 export type Job = {

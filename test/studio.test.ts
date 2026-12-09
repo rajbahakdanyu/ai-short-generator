@@ -208,6 +208,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       edgeOffset: 300,
     };
     const exportForm = new FormData();
+    const audioMix = {enabled: true, narrationVolume: 0.6, duckMusic: true};
     exportForm.set(
       'storyboard',
       JSON.stringify({
@@ -215,6 +216,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         musicVolume: 0.25,
         showCaptions: false,
         captionStyle,
+        audioMix,
         pronunciations,
         scenes: [{...manifest.scenes[0], kind: 'image', frames: 36}],
       }),
@@ -235,9 +237,55 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(draft.musicVolume, 0.25);
     assert.equal(draft.showCaptions, false);
     assert.deepEqual(draft.captionStyle, captionStyle);
+    assert.deepEqual(draft.audioMix, audioMix);
     assert.deepEqual(draft.pronunciations, pronunciations);
     assert.equal(result.hasCaptions, true);
     const exportedDirectory = join(directory, 'output', `studio-${exported.id}`);
+    const mixForm = new FormData();
+    mixForm.set('request', JSON.stringify({scenes: [{frames: 36}], audioMix, musicVolume: 0.25}));
+    mixForm.set('voice-0', new Blob([wav], {type: 'audio/wav'}), 'voice.wav');
+    mixForm.set('music', new Blob([wav], {type: 'audio/wav'}), 'music.wav');
+    const mixResponse = await fetch(`${base}/audio-mix`, {
+      method: 'POST',
+      headers: {'X-Short-Studio': '1'},
+      body: mixForm,
+    });
+    assert.equal(mixResponse.status, 200);
+    assert.match(mixResponse.headers.get('content-type') ?? '', /audio\/wav/);
+    const previewMix = join(directory, 'preview-mix.wav');
+    await writeFile(previewMix, new Uint8Array(await mixResponse.arrayBuffer()));
+    async function level(path: string, name: string) {
+      const raw = join(directory, name);
+      await run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        path,
+        '-ss',
+        '0.3',
+        '-t',
+        '0.5',
+        '-vn',
+        '-ac',
+        '2',
+        '-ar',
+        '48000',
+        '-f',
+        'f32le',
+        raw,
+      ]);
+      const samples = await readFile(raw);
+      let sum = 0;
+      for (let index = 0; index < samples.length; index += 4) sum += samples.readFloatLE(index) ** 2;
+      return Math.sqrt(sum / (samples.length / 4));
+    }
+    const previewLevel = await level(previewMix, 'preview.pcm');
+    const mixedLevel = await level(join(exportedDirectory, 'short.mp4'), 'mixed.pcm');
+    assert.ok(previewLevel > 0.01);
+    assert.ok(
+      Math.abs(mixedLevel / previewLevel - 1) < 0.03,
+      `Preview/export audio mismatch: ${previewLevel} / ${mixedLevel}`,
+    );
     for (const format of ['srt', 'vtt'] as const) {
       const response = await fetch(`${base}/jobs/${exported.id}/captions.${format}`);
       assert.equal(response.status, 200);
@@ -278,7 +326,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     await studio?.close();
     await writeFile(
       join(exportedDirectory, 'project.json'),
-      JSON.stringify({...draft, showCaptions: undefined, captionStyle: undefined}),
+      JSON.stringify({...draft, showCaptions: undefined, captionStyle: undefined, audioMix: undefined}),
     );
     const exportManifest = join(directory, 'output', `studio-${exported.id}`, 'job.json');
     const interrupted = JSON.parse(await readFile(exportManifest, 'utf8'));
@@ -294,9 +342,14 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal((await waitFor(exported.id, 'Complete')).hasVideo, true);
     const defaultCaptions = await captionFrame('default-captions.png');
     assert.notDeepEqual(defaultCaptions, withoutCaptions);
+    const legacyLevel = await level(join(exportedDirectory, 'short.mp4'), 'legacy.pcm');
+    assert.ok(legacyLevel > mixedLevel * 1.3, 'Legacy playback unexpectedly used mix processing');
 
     await studio?.close();
-    await writeFile(join(exportedDirectory, 'project.json'), JSON.stringify({...draft, showCaptions: true}));
+    await writeFile(
+      join(exportedDirectory, 'project.json'),
+      JSON.stringify({...draft, showCaptions: true, audioMix: {...audioMix, enabled: false}}),
+    );
     await writeFile(
       exportManifest,
       JSON.stringify({...interrupted, phase: 'Rendering video', file: undefined}),
@@ -306,6 +359,8 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     await waitFor(exported.id, 'Complete');
     assert.notDeepEqual(await captionFrame('styled-captions.png'), defaultCaptions);
     assert.deepEqual((await request(`jobs/${exported.id}/draft`)).manifest.captionStyle, captionStyle);
+    const bypassedLevel = await level(join(exportedDirectory, 'short.mp4'), 'bypassed.pcm');
+    assert.ok(Math.abs(bypassedLevel / legacyLevel - 1) < 0.001, 'Bypass changed legacy audio');
 
     await request(`jobs/${job.id}`, {method: 'DELETE', headers});
     assert.equal((await fetch(`${base}/jobs/${job.id}`)).status, 404);
@@ -348,6 +403,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
       headers: {Origin: 'http://example.com'},
     });
     await expect('export', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('audio-mix', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('jobs/not-an-id', 404, 'Job not found.', {method: 'DELETE', headers});
     await expect(`jobs/${missingId}`, 404, 'Job not found.', {method: 'DELETE', headers});
     await expect(`jobs/${missingId}/cancel`, 404, 'Studio resource not found.', {method: 'POST', headers});
@@ -369,6 +425,21 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     assert.equal(oversizedSpeech.status, 400);
     assert.match((await oversizedSpeech.json()).error, /4000/);
+    for (const input of [
+      {scenes: [{frames: 30}], audioMix: {enabled: false}},
+      {scenes: [{frames: 30}], audioMix: {enabled: true, narrationVolume: 2.01}},
+      {scenes: Array.from({length: 6}, () => ({frames: 3600})), audioMix: {enabled: true}},
+    ]) {
+      const form = new FormData();
+      form.set('request', JSON.stringify(input));
+      const response = await fetch(`${base}/audio-mix`, {
+        method: 'POST',
+        headers: {'X-Short-Studio': '1'},
+        body: form,
+      });
+      assert.equal(response.status, 400);
+      assert.ok((await response.json()).error);
+    }
 
     const config = {
       provider: 'compatible',
@@ -382,6 +453,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
       body: JSON.stringify({mode: 'plan', topic: 'Test', selection: {script: config}}),
     });
     await expect('voice', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
+    await expect('audio-mix', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
     await expect(`jobs/${id}`, 409, 'Stop the generation before deleting it.', {method: 'DELETE', headers});
     assert.equal((await expect('jobs', 200, undefined))[0].phase, 'Running');
     await expect(`jobs/${id}/cancel`, 202, undefined, {method: 'POST', headers});

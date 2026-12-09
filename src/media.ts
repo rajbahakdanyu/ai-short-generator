@@ -5,7 +5,7 @@ import {FPS} from './project.ts';
 const exec = promisify(execFile);
 const mediaFormats =
   'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,wav,flac,mp3,ogg,aac,aiff,image2,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe,tiff_pipe,gif,avif';
-const localMedia = ['-protocol_whitelist', 'file,pipe', '-format_whitelist', mediaFormats];
+export const localMedia = ['-protocol_whitelist', 'file,pipe', '-format_whitelist', mediaFormats];
 export const run = (command: string, args: string[], signal?: AbortSignal) =>
   exec(command, args, {signal, timeout: 180_000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024});
 

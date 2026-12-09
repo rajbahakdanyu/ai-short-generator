@@ -26,7 +26,7 @@ export function createJobRunner() {
       active.controller.abort();
       return true;
     },
-    /** Reserves the single generation slot shared by exports, paid and local runs, and voice previews. */
+    /** Reserves one slot for exports, paid/local runs, voice previews, and audio mixes. */
     claim() {
       if (busy) return false;
       busy = true;

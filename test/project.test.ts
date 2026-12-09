@@ -37,7 +37,15 @@ test('reopening a prepared project preserves project-wide settings without remov
     edgeOffset: 100,
   };
   const pronunciations = [{text: 'world', sayAs: 'wurld'}];
-  const project = {title: 'Clean video', scenes: [scene], showCaptions: false, captionStyle, pronunciations};
+  const audioMix = {enabled: true, narrationVolume: 0.75, duckMusic: false};
+  const project = {
+    title: 'Clean video',
+    scenes: [scene],
+    showCaptions: false,
+    captionStyle,
+    audioMix,
+    pronunciations,
+  };
   const files = [
     new File([JSON.stringify(project)], 'project.json'),
     new File(['image'], 'scene-1.jpg'),
@@ -48,11 +56,13 @@ test('reopening a prepared project preserves project-wide settings without remov
   const imported = await importFolder(files);
   assert.equal(imported.showCaptions, false);
   assert.deepEqual(imported.captionStyle, captionStyle);
+  assert.deepEqual(imported.audioMix, audioMix);
   assert.deepEqual(imported.pronunciations, pronunciations);
   assert.deepEqual(imported.scenes[0].captions, scene.captions);
   const parsed = projectSchema.parse(project);
   assert.equal(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).showCaptions, false);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).captionStyle, captionStyle);
+  assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).audioMix, audioMix);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).pronunciations, pronunciations);
 });
 

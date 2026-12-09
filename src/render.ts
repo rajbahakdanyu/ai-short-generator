@@ -8,6 +8,7 @@ import {bundle} from '@remotion/bundler';
 import {makeCancelSignal, renderMedia, selectComposition} from '@remotion/renderer';
 import {writeAtomic} from './checkpoint.ts';
 import type {Diagram} from './diagram.tsx';
+import {mixAudio} from './mix-audio.ts';
 import {projectSchema} from './project.ts';
 import {subtitleText} from './subtitles.ts';
 
@@ -15,6 +16,7 @@ const compositionSources = [
   'diagram.tsx',
   'video.tsx',
   'composition.tsx',
+  'audio-mix.ts',
   'caption-style.ts',
   'pronunciation.ts',
   'project.ts',
@@ -71,7 +73,9 @@ export async function renderShort(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const inputProps = projectSchema.parse(JSON.parse(await readFile(join(directory, 'project.json'), 'utf8')));
+  const project = projectSchema.parse(JSON.parse(await readFile(join(directory, 'project.json'), 'utf8')));
+  const mixedAudio = project.audioMix?.enabled ? `mix-${randomUUID()}.wav` : undefined;
+  const inputProps = {...project, mixedAudio};
   const srt = subtitleText(inputProps.scenes, 'srt');
   const vtt = subtitleText(inputProps.scenes, 'vtt');
   const serveUrl = await projectBundle(join(directory, 'assets'));
@@ -82,6 +86,19 @@ export async function renderShort(
   signal?.addEventListener('abort', cancel, {once: true});
   try {
     signal?.throwIfAborted();
+    if (mixedAudio && project.audioMix) {
+      const assets = join(directory, 'assets');
+      await mixAudio(
+        {
+          scenes: project.scenes.map((scene) => ({frames: scene.frames, audio: join(assets, scene.audio)})),
+          music: project.music ? join(assets, project.music) : undefined,
+          musicVolume: project.musicVolume,
+          audioMix: project.audioMix,
+        },
+        join(assets, mixedAudio),
+        signal,
+      );
+    }
     const composition = await selectComposition({serveUrl, id: 'EducationalShort', inputProps});
     let lastProgress = -1;
     signal?.throwIfAborted();
@@ -114,7 +131,11 @@ export async function renderShort(
     return output;
   } finally {
     signal?.removeEventListener('abort', cancel);
-    await Promise.all([rm(temporaryOutput, {force: true}), rm(serveUrl, {recursive: true, force: true})]);
+    await Promise.all([
+      rm(temporaryOutput, {force: true}),
+      rm(serveUrl, {recursive: true, force: true}),
+      mixedAudio ? rm(join(directory, 'assets', mixedAudio), {force: true}) : undefined,
+    ]);
   }
 }
 

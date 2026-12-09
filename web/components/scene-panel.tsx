@@ -1,7 +1,9 @@
 import {ActionIcon, Button, NumberInput, Switch, Tooltip} from '@mantine/core';
 import {Film, Image as ImageIcon, Layers, Music2, Plus, X} from 'lucide-react';
 import {memo, useRef} from 'react';
+import {defaultMusicVolume} from '../../src/audio-mix.ts';
 import {type Asset, type Draft, type DraftScene, sceneNumber, secondsFor} from '../model.ts';
+import {AudioMixSettings} from './audio-mix-settings.tsx';
 import {CaptionSettings} from './caption-settings.tsx';
 import {Thumbnail} from './preview.tsx';
 import {PronunciationSettings} from './pronunciation-settings.tsx';
@@ -44,7 +46,7 @@ const SceneRow = memo(function SceneRow({
 
 function Soundtrack({
   music,
-  volume = 0.13,
+  volume = defaultMusicVolume,
   setDraft,
 }: {
   music?: Asset;
@@ -163,6 +165,10 @@ export function ScenePanel({
       />
       <PronunciationSettings draft={draft} selectedId={selectedId} setDraft={setDraft} />
       <Soundtrack music={draft.music} volume={draft.musicVolume} setDraft={setDraft} />
+      <AudioMixSettings
+        value={draft.audioMix}
+        change={(patch) => setDraft((current) => ({...current, audioMix: {...current.audioMix, ...patch}}))}
+      />
     </section>
   );
 }

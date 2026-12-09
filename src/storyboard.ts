@@ -149,6 +149,8 @@ export async function buildStoryboard(
     scenes,
     showCaptions: board.showCaptions,
     captionStyle: board.captionStyle,
+    audioMix: board.audioMix,
+    musicVolume: board.musicVolume,
     pronunciations: board.pronunciations,
   };
 }

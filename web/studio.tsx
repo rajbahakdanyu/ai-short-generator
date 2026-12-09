@@ -47,6 +47,7 @@ export function Studio() {
   const [selectedId, setSelectedId] = useState(sampleDraft.scenes[0].id);
   const [error, setError] = useState('');
   const [voiceScene, setVoiceScene] = useState<string>();
+  const [mixing, setMixing] = useState(false);
   const [dialog, setDialog] = useState<StudioDialog>();
   const [paidSelection, setPaidSelection] = useState<PaidSelection>({});
   const [resumeId, setResumeId] = useState<string>();
@@ -57,14 +58,15 @@ export function Studio() {
     getInitialValueInEffect: false,
   });
   const {job, setJob, running, pollError} = useStudioJobs();
+  const generationBusy = running || !!voiceScene;
+  const busy = generationBusy || mixing;
   const library = useProjectLibrary({draft, hydrated, setDraft, select: setSelectedId, setDialog, setError});
-  const local = useLocalGeneration({running, setJob, setDialog, setError});
+  const local = useLocalGeneration({running: busy, setJob, setDialog, setError});
   const index = Math.max(
     0,
     draft.scenes.findIndex((item) => item.id === selectedId),
   );
   const scene = draft.scenes[index];
-  const busy = running || !!voiceScene;
   const issue = exportIssue(draft);
   const report = (problem: unknown) => setError(errorMessage(problem));
   const closeDialog = () => setDialog(undefined);
@@ -257,6 +259,9 @@ export function Studio() {
               musicVolume={draft.musicVolume}
               showCaptions={draft.showCaptions}
               captionStyle={draft.captionStyle}
+              audioMix={draft.audioMix}
+              generationBusy={generationBusy}
+              onMixing={setMixing}
             />
             <SceneTimeline scenes={draft.scenes} selectedId={scene.id} select={setSelectedId} />
           </section>
@@ -328,6 +333,7 @@ export function Studio() {
         close={() => setDialog('export')}
         review={local.review}
         setReview={local.setReview}
+        busy={busy}
         prepare={() => void local.prepareReview()}
       />
       <ExportDialog

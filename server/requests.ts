@@ -1,10 +1,12 @@
 import {z} from 'zod';
+import {audioMixSchema} from '../src/audio-mix.ts';
 import {captionStyleSchema} from '../src/caption-style.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {localTopic} from '../src/local-topic.ts';
 import {paidBoardSchema} from '../src/paid.ts';
 import {
   kokoroVoiceSchema,
+  maxProjectFrames,
   maxScenes,
   projectTitle,
   sceneCaptions,
@@ -19,6 +21,7 @@ export const exportRequest = z.object({
   musicVolume: z.number().min(0).max(1).optional(),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
+  audioMix: audioMixSchema.optional(),
   pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(
@@ -91,3 +94,17 @@ export const voiceRequest = z.object({
   kokoroVoice: kokoroVoiceSchema.optional(),
   pronunciations: pronunciationsSchema.optional(),
 });
+
+export const audioMixRequest = z
+  .object({
+    audioMix: audioMixSchema.extend({enabled: z.literal(true)}),
+    musicVolume: z.number().min(0).max(1).optional(),
+    scenes: z
+      .array(z.object({frames: sceneFrames}))
+      .min(1)
+      .max(maxScenes),
+  })
+  .refine(
+    ({scenes}) => scenes.reduce((sum, scene) => sum + scene.frames, 0) <= maxProjectFrames,
+    'Projects support up to ten minutes.',
+  );

@@ -131,12 +131,14 @@ export function LocalReviewDialog({
   review,
   setReview,
   prepare,
+  busy,
 }: {
   opened: boolean;
   close: () => void;
   review?: LocalReview;
   setReview: Dispatch<SetStateAction<LocalReview | undefined>>;
   prepare: () => void;
+  busy: boolean;
 }) {
   function patchScene(index: number, patch: (scene: ReviewScene) => ReviewScene) {
     setReview(
@@ -179,7 +181,7 @@ export function LocalReviewDialog({
               patch={(update) => patchScene(index, update)}
             />
           ))}
-          <Button className="primary" onClick={prepare}>
+          <Button className="primary" onClick={prepare} disabled={busy}>
             Generate visuals, narration, and MP4
           </Button>
         </div>

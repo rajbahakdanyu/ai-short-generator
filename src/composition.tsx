@@ -11,6 +11,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import {defaultMusicVolume, musicFadeInFrames, musicFadeOutFrames} from './audio-mix.ts';
 import {type CaptionStyle, captionCss} from './caption-style.ts';
 import {DiagramClip} from './diagram.tsx';
 import {FPS, type Scene} from './project.ts';
@@ -20,6 +21,8 @@ export type PlaybackProps = {
   scenes: PlaybackScene[];
   music?: string;
   musicVolume?: number;
+  mixedAudio?: string;
+  mixedAudioStartFrame?: number;
   preview?: boolean;
   firstIndex?: number;
   showCaptions?: boolean;
@@ -34,12 +37,14 @@ function Slide({
   preview,
   showCaptions,
   captionStyle,
+  muteAudio,
 }: {
   scene: PlaybackScene;
   index: number;
   preview?: boolean;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
+  muteAudio?: boolean;
 }) {
   const [mediaError, setMediaError] = useState<Error>();
   if (mediaError) throw mediaError;
@@ -91,7 +96,7 @@ function Slide({
         </AbsoluteFill>
       )}
       <AbsoluteFill style={{background: 'linear-gradient(transparent 47%, #04050d60 70%, #04050de8 100%)'}} />
-      {scene.audio && <Audio src={asset(scene.audio)} onError={onError} />}
+      {!muteAudio && scene.audio && <Audio src={asset(scene.audio)} onError={onError} />}
       {showCaptions !== false && caption && (
         <div data-short-caption style={captionCss(captionStyle, index, captionRise)}>
           {caption.text}
@@ -104,7 +109,9 @@ function Slide({
 export function Short({
   scenes,
   music,
-  musicVolume = 0.13,
+  musicVolume = defaultMusicVolume,
+  mixedAudio,
+  mixedAudioStartFrame = 0,
   preview,
   firstIndex = 0,
   showCaptions,
@@ -116,14 +123,25 @@ export function Short({
   let start = 0;
   return (
     <AbsoluteFill>
-      {music && (
+      {mixedAudio && (
+        <Audio
+          src={preview ? mixedAudio : staticFile(mixedAudio)}
+          startFrom={mixedAudioStartFrame}
+          onError={preview ? setMusicError : undefined}
+        />
+      )}
+      {!mixedAudio && music && (
         <Audio
           src={preview ? music : staticFile(music)}
           onError={preview ? setMusicError : undefined}
           loop
           loopVolumeCurveBehavior="extend"
           volume={(frame) =>
-            musicVolume * Math.max(0, Math.min(1, frame / 15, (durationInFrames - frame) / 24))
+            musicVolume *
+            Math.max(
+              0,
+              Math.min(1, frame / musicFadeInFrames, (durationInFrames - frame) / musicFadeOutFrames),
+            )
           }
         />
       )}
@@ -138,6 +156,7 @@ export function Short({
               preview={preview}
               showCaptions={showCaptions}
               captionStyle={captionStyle}
+              muteAudio={!!mixedAudio}
             />
           </Sequence>
         );

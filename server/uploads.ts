@@ -61,7 +61,7 @@ export async function parseUpload(req: IncomingMessage) {
   try {
     await pipeline(req.pipe(meter), parser, {signal: AbortSignal.timeout(120_000)});
     await Promise.all(writes);
-    return {files, fields, cleanup};
+    return {directory, files, fields, cleanup};
   } catch (error) {
     abort.abort();
     await Promise.allSettled(writes);

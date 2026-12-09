@@ -5,6 +5,9 @@ to implement them all in one change. Numbers below match the original idea list.
 Deliver independently useful milestones and keep the existing local-first
 workflow working throughout.
 
+**Current delivery scope: stop after Phase 1.** Later phases remain planned;
+do not begin Phase 2 as part of this implementation pass.
+
 ## First milestone: subtitle delivery
 
 **Completed: #3, SRT/VTT export and optional caption burn-in.**
@@ -84,12 +87,29 @@ after the dictionary changes. Real Kokoro generation receives the observed
 substituted input; prepared projects and exported subtitles retain the original
 written words. An actual MP4 export, lint/type checks, and production build pass.
 
+## Audio mixing
+
+**Completed: #5, opt-in project-wide audio mixing.**
+
+Uses the existing FFmpeg engine for narration gain, signal-driven music ducking,
+and clipping protection. Preview and export share that processor; single-scene
+preview uses the corresponding section of the full mix. Original recordings and
+settings are preserved, with bypass and unchanged defaults for older projects.
+
+Verification includes 21 focused tests, lint/type checks, and a production build.
+Actual audio checks cover ducking, pauses, silence, gain, frame-exact duration,
+limiter peaks, and preview/export parity. A boosted test MP4 had no full-scale
+samples and differed from preview RMS by less than 0.04%. Browser checks cover
+errors/retry, stale-response rejection, bypass, both scopes, 320px-wide controls,
+reload, editable drafts, and prepared folder/job round trips. Caption-only edits
+and scope changes reuse the existing mix.
+
 **Deferred decision:** #1 audio alignment still needs engine/model approval.
 WhisperX with a local English alignment model is the proposed option; no new
-alignment dependencies or model downloads have been installed while the user is
-unavailable. Karaoke remains dependent on that work.
+alignment dependencies or model downloads have been installed. Karaoke remains
+dependent on that work.
 
-**Next independent milestone:** #5 audio mixing.
+**Next:** #10 waveform timeline, within Phase 1.
 Other entries below remain planned, not implemented.
 
 ## Delivery rules

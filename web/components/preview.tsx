@@ -1,11 +1,13 @@
-import {ActionIcon, Group, SegmentedControl} from '@mantine/core';
+import {ActionIcon, Alert, Button, Group, SegmentedControl, Text} from '@mantine/core';
 import {Player, type PlayerRef} from '@remotion/player';
 import {Captions, Film} from 'lucide-react';
 import {memo, useEffect, useRef, useState} from 'react';
+import type {AudioMix} from '../../src/audio-mix.ts';
 import type {CaptionStyle} from '../../src/caption-style.ts';
 import {shortHeight, shortWidth} from '../../src/composition.tsx';
 import {FPS} from '../../src/timing.ts';
 import {assetUrl} from '../assets.ts';
+import {useAudioMix} from '../audio-mix-state.ts';
 import {type Asset, captionsFor, type DraftScene, framesFor} from '../model.ts';
 import {
   PreviewComposition,
@@ -45,6 +47,9 @@ export function Preview({
   musicVolume,
   showCaptions,
   captionStyle,
+  audioMix,
+  generationBusy,
+  onMixing,
 }: {
   scenes: DraftScene[];
   selectedIndex: number;
@@ -52,6 +57,9 @@ export function Preview({
   musicVolume?: number;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
+  audioMix?: AudioMix;
+  generationBusy: boolean;
+  onMixing: (busy: boolean) => void;
 }) {
   const [scope, setScope] = useState<'full' | 'scene'>('full');
   const [captions, setCaptions] = useState(true);
@@ -87,8 +95,38 @@ export function Preview({
       : asset?.source
         ? urls.get(asset.source)
         : undefined;
-  const start =
-    scope === 'scene' ? 0 : scenes.slice(0, selectedIndex).reduce((sum, item) => sum + framesFor(item), 0);
+  const mixingEnabled = audioMix?.enabled === true;
+  const audioPending =
+    (!!music && !urlFor(music)) ||
+    scenes.some((scene) => !scene.voiceOutdated && !!scene.voice && !urlFor(scene.voice));
+  const mix = useAudioMix(
+    mixingEnabled && !audioPending
+      ? {
+          audioMix: {
+            enabled: true,
+            narrationVolume: audioMix.narrationVolume ?? 1,
+            duckMusic: audioMix.duckMusic !== false,
+          },
+          music: urlFor(music),
+          musicVolume,
+          scenes: scenes.map((scene) => ({
+            frames: framesFor(scene),
+            audio: scene.voiceOutdated ? undefined : urlFor(scene.voice),
+          })),
+        }
+      : undefined,
+    generationBusy,
+  );
+  const mixedAudio = useAsset(
+    mix.source ? {name: 'Audio mix', kind: 'audio', source: mix.source} : undefined,
+  );
+  const mixPending = mixingEnabled && !mix.error && (audioPending || mix.pending || !mixedAudio);
+  useEffect(() => {
+    onMixing(mixPending);
+    return () => onMixing(false);
+  }, [mixPending, onMixing]);
+  const sceneStart = scenes.slice(0, selectedIndex).reduce((sum, item) => sum + framesFor(item), 0);
+  const start = scope === 'scene' ? 0 : sceneStart;
   const visible = scope === 'scene' ? [scenes[selectedIndex]] : scenes;
   const inputProps: PreviewCompositionProps = {
     preview: true,
@@ -96,13 +134,15 @@ export function Preview({
     firstIndex: scope === 'scene' ? selectedIndex : 0,
     showCaptions: showCaptions !== false && captions,
     captionStyle,
-    music: urlFor(music),
+    music: mixingEnabled ? undefined : urlFor(music),
     musicVolume,
+    mixedAudio: mixingEnabled ? mixedAudio : undefined,
+    mixedAudioStartFrame: mixingEnabled && scope === 'scene' ? sceneStart : 0,
     scenes: visible.map((scene) => ({
       narration: scene.narration,
       frames: framesFor(scene),
       captions: captionsFor(scene),
-      audio: scene.voiceOutdated ? undefined : urlFor(scene.voice),
+      audio: mixingEnabled || scene.voiceOutdated ? undefined : urlFor(scene.voice),
       image: scene.media?.kind === 'image' ? urlFor(scene.media) : undefined,
       video: scene.media?.kind === 'video' ? urlFor(scene.media) : undefined,
     })),
@@ -110,6 +150,8 @@ export function Preview({
   const playerKey = JSON.stringify([
     scope,
     inputProps.music,
+    inputProps.mixedAudio,
+    inputProps.mixedAudioStartFrame,
     inputProps.scenes.map(({audio, image, video}) => [audio, image, video]),
   ]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: A new Player must seek to the selected scene after its assets change.
@@ -152,7 +194,24 @@ export function Preview({
           />
         </Group>
       </div>
-      <div className="monitor-stage">
+      {mixingEnabled &&
+        (mix.error ? (
+          <Alert color="red" role="alert" title="Audio preview could not be mixed">
+            {mix.error}
+            <Button mt="xs" size="compact-xs" variant="default" onClick={mix.retry}>
+              Retry audio mix
+            </Button>
+          </Alert>
+        ) : (
+          <Text size="xs" px="md" py="xs" role="status">
+            {mixPending
+              ? generationBusy
+                ? 'Waiting for generation before mixing audio...'
+                : 'Preparing audio preview...'
+              : 'Audio mix ready'}
+          </Text>
+        ))}
+      <div className="monitor-stage" inert={mixPending || !!mix.error} aria-busy={mixPending}>
         <Player
           key={playerKey}
           ref={player}

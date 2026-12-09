@@ -1,3 +1,4 @@
+import {audioMixSchema} from '../src/audio-mix.ts';
 import {
   captionIssue,
   maxCaptions,
@@ -43,6 +44,7 @@ export function scriptScenes(script: string): DraftScene[] {
 }
 
 export function exportIssue(draft: Draft) {
+  if (!audioMixSchema.optional().safeParse(draft.audioMix).success) return 'Fix invalid audio-mix settings';
   if (!pronunciationsSchema.safeParse(draft.pronunciations ?? []).success)
     return 'Fix invalid pronunciation dictionary entries';
   if (

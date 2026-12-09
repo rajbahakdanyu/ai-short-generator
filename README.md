@@ -55,6 +55,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - Expand **Caption appearance** to choose Classic, Documentary, Bold social, or Minimal subtitles. Adjust the system font, size, text colour, outline, and position for the whole project. Styles are saved with projects and editable drafts and are shared by preview and export. Choosing another preset resets the overrides; **Reset caption appearance** restores the original look.
 - Open **Safe-area guide settings** beside the preview caption button to show a guide and adjust its four margins. Guides follow the video in fullscreen and never appear in exports.
 - Use **Pronunciations** in the Scenes panel to add spoken aliases without rewriting the script. Review the spoken preview and the warning about affected recordings before applying changes.
+- Enable **Audio mix** below the soundtrack controls to adjust narration volume, duck music during speech, and protect the combined signal from clipping. Switch it off to bypass this additional processing.
 
 **Project → Open project folder** opens a folder containing `storyboard.json` or a prepared `project.json` and `assets/`. For a prepared project, Studio reuses the narration, captions, and scene lengths when exporting. For a storyboard, put the referenced stills and clips inside the selected folder.
 
@@ -94,6 +95,29 @@ The same optional `captionStyle` object works in CLI storyboards and prepared pr
 ```
 
 All fields are optional. Font sizes support 28-120 pixels, outlines 0-8 pixels, and edge offsets 0-800 pixels. Position is `top`, `middle`, or `bottom`; the edge offset is ignored for `middle`. SRT/VTT files remain plain caption text with timing rather than carrying the video's appearance.
+
+### Audio mixing
+
+Mixing is opt-in. Projects without an enabled `audioMix` setting keep their existing playback and export behavior. Narration volume supports 0-200% (100% is unchanged; 0% mutes narration). The existing soundtrack volume control sets the music's base level.
+
+With **Duck music during speech** enabled, the actual recording drives a compressor that lowers music under audible narration and recovers during pauses. It does not use caption timings. Muted or silent narration does not duck music. The mix keeps music looping and fading over the full timeline, including when previewing a single scene.
+
+An enabled mix includes a lookahead limiter with 2 dB of headroom before encoding. It prevents boosted or combined tracks from exceeding the mix ceiling without shifting caption timing; it cannot repair a recording that was already clipped. Bypassing the mix restores the existing tracks and levels, not an unprocessed version of speech that was normalized when generated.
+
+Preview and export use the same local FFmpeg processing, with no extra model or dependency. Changing audio, duration, or mix settings briefly pauses the preview while a new mix is prepared. Caption-only edits do not restart mixing. Errors offer **Retry audio mix** rather than silently playing an unprocessed substitute. Generation and export wait for preview processing to finish.
+
+Original recordings are kept. Missing or outdated voices remain silent in preview; regenerate them to audition the finished mix. Export regenerates those voices before mixing. Mix settings survive browser saves, editable drafts, folder/job imports, and exports; temporary mixed tracks are rebuilt rather than replacing the source recordings.
+
+CLI storyboards and prepared projects accept the same optional settings:
+
+```json
+{
+  "audioMix": { "enabled": true, "narrationVolume": 0.8, "duckMusic": true },
+  "musicVolume": 0.15
+}
+```
+
+Use the existing `--music` option to add a soundtrack when preparing a CLI storyboard. `narrationVolume` defaults to 1 and `duckMusic` to true when mixing is enabled; set `enabled` to false to bypass the mix while retaining its settings.
 
 ### Pronunciation dictionary
 
