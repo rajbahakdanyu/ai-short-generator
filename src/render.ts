@@ -16,6 +16,7 @@ const compositionSources = [
   'video.tsx',
   'composition.tsx',
   'caption-style.ts',
+  'pronunciation.ts',
   'project.ts',
   'timing.ts',
   'kokoro-voices.ts',

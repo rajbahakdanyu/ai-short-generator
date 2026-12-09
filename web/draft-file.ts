@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {captionStyleSchema} from '../src/caption-style.ts';
 import {kokoroVoiceSchema, maxCaptions, maxScenes, projectVersion, sceneFrames} from '../src/project.ts';
+import {pronunciationsSchema} from '../src/pronunciation.ts';
 import {assetBlob} from './assets.ts';
 import type {Asset, Draft} from './model.ts';
 
@@ -16,6 +17,7 @@ const draftFile = z.object({
   title: z.string().max(200),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
+  pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(
       z.object({
@@ -85,7 +87,7 @@ export async function downloadDraft(draft: Draft) {
 
 export async function openDraftFile(file: File): Promise<Draft> {
   if (file.size > maxFileBytes) throw new Error('Editable draft files support up to 256 MB.');
-  const {scenes, title, music, musicVolume, showCaptions, captionStyle} = draftFile.parse(
+  const {scenes, title, music, musicVolume, showCaptions, captionStyle, pronunciations} = draftFile.parse(
     JSON.parse(await file.text()),
   );
   async function decode(asset: z.infer<typeof encodedAsset> | undefined, kinds: Asset['kind'][]) {
@@ -114,5 +116,6 @@ export async function openDraftFile(file: File): Promise<Draft> {
     musicVolume,
     showCaptions,
     captionStyle,
+    pronunciations,
   };
 }

@@ -9,7 +9,7 @@ import {paidProviders} from '../src/providers/config.ts';
 import {readProviderBytes} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
 import {importFolder} from '../web/project-import.ts';
-import {exportSceneTiming, newRecording} from '../web/scene-state.ts';
+import {exportSceneTiming, newRecording, withPronunciations} from '../web/scene-state.ts';
 
 const scene = {
   name: 'Opening shot',
@@ -28,7 +28,7 @@ test('unversioned prepared projects preserve editable metadata when saved again'
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {...input, version: 1});
 });
 
-test('reopening a prepared project preserves caption appearance and disabled burn-in without removing cues', async () => {
+test('reopening a prepared project preserves project-wide settings without removing cues', async () => {
   const captionStyle = {
     preset: 'documentary',
     fontFamily: 'serif',
@@ -36,7 +36,8 @@ test('reopening a prepared project preserves caption appearance and disabled bur
     position: 'top',
     edgeOffset: 100,
   };
-  const project = {title: 'Clean video', scenes: [scene], showCaptions: false, captionStyle};
+  const pronunciations = [{text: 'world', sayAs: 'wurld'}];
+  const project = {title: 'Clean video', scenes: [scene], showCaptions: false, captionStyle, pronunciations};
   const files = [
     new File([JSON.stringify(project)], 'project.json'),
     new File(['image'], 'scene-1.jpg'),
@@ -47,10 +48,12 @@ test('reopening a prepared project preserves caption appearance and disabled bur
   const imported = await importFolder(files);
   assert.equal(imported.showCaptions, false);
   assert.deepEqual(imported.captionStyle, captionStyle);
+  assert.deepEqual(imported.pronunciations, pronunciations);
   assert.deepEqual(imported.scenes[0].captions, scene.captions);
   const parsed = projectSchema.parse(project);
   assert.equal(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).showCaptions, false);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).captionStyle, captionStyle);
+  assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).pronunciations, pronunciations);
 });
 
 test('captions must be ordered, non-overlapping, and within the scene', () => {
@@ -86,6 +89,28 @@ test('export discards the imported frame count and captions after a narration ed
   assert.deepEqual(exportSceneTiming(imported), {frames: scene.frames, captions: scene.captions});
   const edited = {...imported, narration: 'A much longer replacement narration.', voiceOutdated: true};
   assert.deepEqual(exportSceneTiming(edited), {});
+});
+
+test('pronunciation edits invalidate only affected recordings without rewriting reviewed narration', () => {
+  const voice = {name: 'old.wav', kind: 'audio' as const, source: new Blob(['fixture'])};
+  const original = {
+    title: 'Pronunciations',
+    scenes: [
+      {id: 'affected', ...scene, captions: [...scene.captions], voice},
+      {id: 'unaffected', ...scene, narration: 'Other words.', captions: [...scene.captions], voice},
+    ],
+  };
+  const entries = [{text: 'world', sayAs: 'wurld'}];
+  const changed = withPronunciations(original, entries);
+  assert.equal(changed.scenes[0].voiceOutdated, true);
+  assert.equal(changed.scenes[0].voice, voice);
+  assert.equal(changed.scenes[0].narration, scene.narration);
+  assert.deepEqual(changed.scenes[0].captions, scene.captions);
+  assert.deepEqual(exportSceneTiming(changed.scenes[0]), {});
+  assert.equal(changed.scenes[1], original.scenes[1]);
+  const unused = withPronunciations(changed, [...entries, {text: 'SQL', sayAs: 'sequel'}]);
+  assert.equal(unused.scenes[0], changed.scenes[0]);
+  assert.equal(unused.scenes[1], changed.scenes[1]);
 });
 
 test('provider endpoints require HTTPS outside loopback', () => {

@@ -4,6 +4,7 @@ import {lazy, Suspense, useState} from 'react';
 import {errorMessage} from '../src/errors.ts';
 import {defaultKokoroVoice, kokoroVoices} from '../src/kokoro-voices.ts';
 import {maxScenes} from '../src/project.ts';
+import {applyPronunciations} from '../src/pronunciation.ts';
 import type {PaidSelection} from '../src/providers/catalog.ts';
 import {exportForm, getJson, paidBody, post, remove, startJob} from './api.ts';
 import {audioDuration, sampleDraft} from './assets.ts';
@@ -107,10 +108,12 @@ export function Studio() {
   async function generateVoice() {
     const {id, narration, voice: previousVoice, captions: previousCaptions} = scene;
     const kokoroVoice = scene.kokoroVoice ?? defaultKokoroVoice;
+    const pronunciations = draft.pronunciations;
+    const spoken = applyPronunciations(narration, pronunciations);
     setVoiceScene(id);
     setError('');
     try {
-      const source = await (await post('voice', {narration, kokoroVoice})).blob();
+      const source = await (await post('voice', {narration, kokoroVoice, pronunciations})).blob();
       const seconds = await audioDuration(source);
       const voice: Asset = {name: kokoroVoices[kokoroVoice], kind: 'audio', source};
       setDraft((current) => ({
@@ -118,6 +121,7 @@ export function Studio() {
         scenes: current.scenes.map((item) =>
           item.id === id &&
           item.narration === narration &&
+          applyPronunciations(item.narration, current.pronunciations) === spoken &&
           item.voice === previousVoice &&
           item.captions === previousCaptions &&
           (item.kokoroVoice ?? defaultKokoroVoice) === kokoroVoice

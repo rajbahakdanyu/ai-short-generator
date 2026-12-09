@@ -4,6 +4,7 @@ import {memo, useRef} from 'react';
 import {type Asset, type Draft, type DraftScene, sceneNumber, secondsFor} from '../model.ts';
 import {CaptionSettings} from './caption-settings.tsx';
 import {Thumbnail} from './preview.tsx';
+import {PronunciationSettings} from './pronunciation-settings.tsx';
 
 const SceneRow = memo(function SceneRow({
   scene,
@@ -160,6 +161,7 @@ export function ScenePanel({
         value={draft.captionStyle}
         change={(captionStyle) => setDraft((current) => ({...current, captionStyle}))}
       />
+      <PronunciationSettings draft={draft} selectedId={selectedId} setDraft={setDraft} />
       <Soundtrack music={draft.music} volume={draft.musicVolume} setDraft={setDraft} />
     </section>
   );

@@ -2,7 +2,8 @@ import {join} from 'node:path';
 import {z} from 'zod';
 import {readOptional, writeAtomic, writeJson} from './checkpoint.ts';
 import {audioFrames, fitVideoToScene, normalizeSpeech, toJpeg} from './media.ts';
-import {narrationCaptions, type Project, promptText, sceneMetadata} from './project.ts';
+import {narrationCaptions, narrationText, type Project, promptText, sceneMetadata} from './project.ts';
+import {applyPronunciations, pronunciationsSchema} from './pronunciation.ts';
 import type {PaidProviders, RemoteConfig} from './providers/config.ts';
 import {generateImage} from './providers/image.ts';
 import {generateScript} from './providers/script.ts';
@@ -12,6 +13,7 @@ import {generateNarration, kokoroRuntime} from './storyboard.ts';
 
 export const paidBoardSchema = z.object({
   title: z.string().trim().min(1).max(200),
+  pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(sceneMetadata.extend({imagePrompt: promptText}))
     .min(1)
@@ -43,7 +45,7 @@ async function generateBoard(script: RemoteConfig, topic: string) {
   } catch {
     throw new Error('The provider returned an invalid JSON storyboard.');
   }
-  return paidBoardSchema.parse(parsed);
+  return paidBoardSchema.omit({pronunciations: true}).parse(parsed);
 }
 
 export async function buildPaidShort(
@@ -71,6 +73,25 @@ export async function buildPaidShort(
   if ((!image && !videoKey) || !voice) return storyboardFile;
 
   const assets = join(directory, 'assets');
+  const speechTexts = board.scenes.map(({narration}) =>
+    narrationText.parse(applyPronunciations(narration, board.pronunciations)),
+  );
+  // Validate every cached voice before parallel work can submit any new paid requests.
+  for (const [index, scene] of board.scenes.entries()) {
+    const id = `scene-${index + 1}`;
+    const previous = await readOptional(join(directory, `${id}.speech-text`));
+    const changed = previous
+      ? previous.toString() !== speechTexts[index]
+      : speechTexts[index] !== scene.narration &&
+        Boolean(
+          (await readOptional(join(directory, `${id}.json`))) ||
+            (await readOptional(join(assets, `${id}.speech`))),
+        );
+    if (changed)
+      throw new Error(
+        `Scene ${index + 1} spoken text changed after voice generation started. Start a new job or export the edited project instead of resuming this checkpoint.`,
+      );
+  }
   let completed = 0;
   const scenes: Project['scenes'] = [];
   const update = (index: number, detail: string) =>
@@ -107,9 +128,10 @@ export async function buildPaidShort(
       }
       signal?.throwIfAborted();
       await update(index, 'generating narration');
+      await writeAtomic(join(directory, `${id}.speech-text`), speechTexts[index]);
       if (voice?.provider === 'kokoro') {
         await generateNarration(
-          [{narration: scene.narration, kokoroVoice: voice.voice, index: index + 1}],
+          [{narration: speechTexts[index], kokoroVoice: voice.voice, index: index + 1}],
           directory,
           assets,
           id,
@@ -118,7 +140,7 @@ export async function buildPaidShort(
       } else if (voice) {
         if (!(await readOptional(speech))) {
           await beforeRequest?.('voice');
-          await writeAtomic(speech, await generateVoice({...voice, signal}, scene.narration));
+          await writeAtomic(speech, await generateVoice({...voice, signal}, speechTexts[index]));
         }
         await normalizeSpeech(speech, voicePath, signal);
       }
@@ -150,5 +172,5 @@ export async function buildPaidShort(
     const failed = results.find((result) => result.status === 'rejected');
     if (failed) throw failed.reason;
   }
-  return {title: board.title, scenes};
+  return {title: board.title, scenes, pronunciations: board.pronunciations};
 }

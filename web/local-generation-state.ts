@@ -71,7 +71,11 @@ export function useLocalGeneration({
       const {manifest} = await getJson<{manifest: Manifest}>(`jobs/${id}/draft`);
       setReview({
         id,
-        board: {title: manifest.title, scenes: manifest.scenes},
+        board: {
+          title: manifest.title,
+          scenes: manifest.scenes,
+          pronunciations: manifest.pronunciations,
+        },
         sceneIds: manifest.scenes.map(() => crypto.randomUUID()),
         format: manifest.settings.format,
         targetDurationSeconds: manifest.settings.targetDurationSeconds,

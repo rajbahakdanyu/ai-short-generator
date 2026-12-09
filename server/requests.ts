@@ -11,6 +11,7 @@ import {
   sceneFrames,
   sceneMetadata,
 } from '../src/project.ts';
+import {pronunciationsSchema} from '../src/pronunciation.ts';
 import {idPattern} from './jobs.ts';
 
 export const exportRequest = z.object({
@@ -18,6 +19,7 @@ export const exportRequest = z.object({
   musicVolume: z.number().min(0).max(1).optional(),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
+  pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(
       sceneMetadata.extend({
@@ -87,4 +89,5 @@ export const localPrepareRequest = z.object({
 export const voiceRequest = z.object({
   narration: z.string().trim().min(1).max(4000),
   kokoroVoice: kokoroVoiceSchema.optional(),
+  pronunciations: pronunciationsSchema.optional(),
 });

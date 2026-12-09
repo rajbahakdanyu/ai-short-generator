@@ -117,12 +117,14 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.deepEqual((await request(`jobs/${plan.id}/draft`)).manifest, board);
     assert.equal((await fetch(`${base}/jobs/${plan.id}/captions.vtt`)).status, 404);
 
+    const pronunciations = [{text: 'First', sayAs: 'Furst'}];
+    const approvedBoard = {...board, pronunciations};
     const form = new FormData();
     form.set(
       'request',
       JSON.stringify({
         mode: 'prepare',
-        board,
+        board: approvedBoard,
         selection,
         estimate: {script: 0, visual: 1, voice: 1, limit: 4},
       }),
@@ -135,8 +137,24 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
 
     await studio?.close();
     failVoice = false;
+    const storyboardFile = join(directory, 'output', `studio-${job.id}`, 'storyboard.json');
+    await writeFile(
+      storyboardFile,
+      JSON.stringify({...approvedBoard, pronunciations: [{text: 'First', sayAs: 'Changed'}]}),
+    );
     base = await openStudio();
     assert.equal((await request(`jobs/${job.id}`)).phase, 'Failed');
+    await request(`jobs/${job.id}/resume`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({mode: 'plan', selection}),
+    });
+    const changedSpeech = await waitFor(job.id, 'Failed');
+    assert.match(changedSpeech.error, /spoken text changed/);
+    assert.deepEqual(changedSpeech.usage, {script: 0, visual: 2, voice: 2});
+    assert.equal(voiceCalls.get('Furst scene.'), 1);
+    assert.equal(voiceCalls.get('Changed scene.'), undefined);
+    await writeFile(storyboardFile, JSON.stringify(approvedBoard));
     await request(`jobs/${job.id}/resume`, {
       method: 'POST',
       headers,
@@ -165,8 +183,15 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(manifest.music, 'music.wav');
     assert.equal(manifest.scenes[0].name, 'Opening');
     assert.equal(manifest.scenes[0].sources, 'Opening references');
+    assert.equal(manifest.scenes[0].narration, 'First scene.');
+    assert.equal(
+      manifest.scenes[0].captions.map((cue: {text: string}) => cue.text).join(' '),
+      'First scene.',
+    );
+    assert.deepEqual(manifest.pronunciations, pronunciations);
     assert.deepEqual([...imageCalls.values()], [1, 1]);
-    assert.equal(voiceCalls.get('First scene.'), 1);
+    assert.equal(voiceCalls.get('Furst scene.'), 1);
+    assert.equal(voiceCalls.get('First scene.'), undefined);
     assert.equal(voiceCalls.get('Second scene.'), 2);
     assert.equal(
       (await request('jobs')).some((entry: {id: string}) => entry.id === job.id),
@@ -190,6 +215,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         musicVolume: 0.25,
         showCaptions: false,
         captionStyle,
+        pronunciations,
         scenes: [{...manifest.scenes[0], kind: 'image', frames: 36}],
       }),
     );
@@ -209,6 +235,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(draft.musicVolume, 0.25);
     assert.equal(draft.showCaptions, false);
     assert.deepEqual(draft.captionStyle, captionStyle);
+    assert.deepEqual(draft.pronunciations, pronunciations);
     assert.equal(result.hasCaptions, true);
     const exportedDirectory = join(directory, 'output', `studio-${exported.id}`);
     for (const format of ['srt', 'vtt'] as const) {
@@ -331,6 +358,17 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect(`jobs/${missingId}`, 404, 'Studio resource not found.');
     await expect('jobs', 404, 'Studio resource not found.', {method: 'PUT', headers});
     assert.deepEqual(await expect('jobs', 200, undefined), []);
+
+    const oversizedSpeech = await fetch(`${base}/voice`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        narration: 'x '.repeat(21),
+        pronunciations: [{text: 'x', sayAs: 'z'.repeat(200)}],
+      }),
+    });
+    assert.equal(oversizedSpeech.status, 400);
+    assert.match((await oversizedSpeech.json()).error, /4000/);
 
     const config = {
       provider: 'compatible',

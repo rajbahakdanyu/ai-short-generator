@@ -3,7 +3,8 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defaultKokoroVoice, type KokoroVoice} from './kokoro-voices.ts';
 import {audioFrames, fitVideoToScene, normalizeSpeech, run, toJpeg} from './media.ts';
-import {narrationCaptions, type Project, type Scene, storyboardSchema} from './project.ts';
+import {narrationCaptions, narrationText, type Project, type Scene, storyboardSchema} from './project.ts';
+import {applyPronunciations} from './pronunciation.ts';
 
 export async function readStoryboard(path: string) {
   const board = storyboardSchema.parse(JSON.parse(await readFile(path, 'utf8')));
@@ -82,7 +83,15 @@ export async function buildStoryboard(
   await writeFile(join(directory, 'storyboard.json'), `${JSON.stringify(board, null, 2)}\n`);
   await generateNarration(
     board.scenes.flatMap(({narration, kokoroVoice}, index) =>
-      prepared[index]?.voice ? [] : [{narration, kokoroVoice, index: index + 1}],
+      prepared[index]?.voice
+        ? []
+        : [
+            {
+              narration: narrationText.parse(applyPronunciations(narration, board.pronunciations)),
+              kokoroVoice,
+              index: index + 1,
+            },
+          ],
     ),
     directory,
     assets,
@@ -135,5 +144,11 @@ export async function buildStoryboard(
       });
     }
   }
-  return {title: board.title, scenes, showCaptions: board.showCaptions, captionStyle: board.captionStyle};
+  return {
+    title: board.title,
+    scenes,
+    showCaptions: board.showCaptions,
+    captionStyle: board.captionStyle,
+    pronunciations: board.pronunciations,
+  };
 }

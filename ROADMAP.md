@@ -66,7 +66,30 @@ non-empty maximum-margin bounds, 320px-wide controls, both preview scopes,
 fullscreen alignment, playback, and reset after reload. The same frame from two
 actual MP4 exports, made with guides off and on, is identical.
 
-**Next milestone:** the #1 alignment-engine decision.
+## Pronunciation dictionary
+
+**Completed: #4, project-wide spoken aliases.**
+
+Local and paid speech generation use a validated dictionary while keeping the
+written narration and generated caption text unchanged. Studio previews the spoken
+text and warns before invalidating affected recordings and their caption timing.
+Unchanged scenes retain their assets; existing recordings remain available to undo.
+Paid resume rejects changed spoken inputs before any further provider requests.
+
+Verification covers Unicode boundaries, literal punctuation, non-cascading phrase
+matching, validation limits, persistence, and paid-resume preflight including
+legacy voice caches. Browser checks cover editing, Cancel/Undo/Redo, reload,
+editable-draft round trips, a 320px-wide modal, and discarding a voice response
+after the dictionary changes. Real Kokoro generation receives the observed
+substituted input; prepared projects and exported subtitles retain the original
+written words. An actual MP4 export, lint/type checks, and production build pass.
+
+**Deferred decision:** #1 audio alignment still needs engine/model approval.
+WhisperX with a local English alignment model is the proposed option; no new
+alignment dependencies or model downloads have been installed while the user is
+unavailable. Karaoke remains dependent on that work.
+
+**Next independent milestone:** #5 audio mixing.
 Other entries below remain planned, not implemented.
 
 ## Delivery rules

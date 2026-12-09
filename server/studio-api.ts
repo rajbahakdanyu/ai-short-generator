@@ -9,7 +9,8 @@ import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
-import {projectSchema} from '../src/project.ts';
+import {narrationText, projectSchema} from '../src/project.ts';
+import {applyPronunciations} from '../src/pronunciation.ts';
 import {paidProviders, setting} from '../src/providers/config.ts';
 import {generateNarration} from '../src/storyboard.ts';
 import {subtitleText} from '../src/subtitles.ts';
@@ -185,10 +186,11 @@ async function startExport(req: IncomingMessage): Promise<PendingJob> {
 }
 
 async function previewVoice(req: IncomingMessage, res: ServerResponse) {
-  const {narration, kokoroVoice} = voiceRequest.parse(await readJson(req));
+  const {narration, kokoroVoice, pronunciations} = voiceRequest.parse(await readJson(req));
+  const spoken = narrationText.parse(applyPronunciations(narration, pronunciations));
   const directory = await mkdtemp(join(tmpdir(), 'short-studio-'));
   try {
-    await generateNarration([{index: 1, narration, kokoroVoice}], directory, directory);
+    await generateNarration([{index: 1, narration: spoken, kokoroVoice}], directory, directory);
     const audio = await readFile(join(directory, 'scene-1.wav'));
     res.writeHead(200, {'Content-Type': 'audio/wav', 'Cache-Control': 'no-store'});
     res.end(audio);

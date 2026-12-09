@@ -8,6 +8,8 @@ import {writeJson} from './checkpoint.ts';
 import {diagramSchema} from './diagram.tsx';
 import {localSettings} from './local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from './local-storyboard.ts';
+import {narrationText} from './project.ts';
+import {applyPronunciations} from './pronunciation.ts';
 import {renderDiagrams} from './render.ts';
 import {buildStoryboard, readStoryboard} from './storyboard.ts';
 
@@ -48,7 +50,7 @@ export async function planLocalTopic(
   await access(weights).catch(() => {
     throw new Error(`Missing script model: ${weights}. Check your model settings or run pnpm setup:local.`);
   });
-  const plan = localStoryboardSchema(settings);
+  const plan = localStoryboardSchema(settings).omit({pronunciations: true});
   const visualInstruction = animated
     ? 'Explain the concept step by step. Each diagram shows exactly three named objects. Copy specific nouns from the topic into the labels. In a pipeline connect the three labels in order. In fan-out the first label sends to the other two; in fan-in the first two send to the third. Follow any layout requested by the user. Narrate only what this diagram shows in one sentence under 22 words.'
     : 'Each imagePrompt describes visible subjects and setting for that sentence.';
@@ -93,6 +95,8 @@ export async function prepareLocalStoryboard(
 ) {
   const settings = localSettings.parse(options ?? {});
   const validatedBoard = localStoryboardSchema(settings).parse(board) as LocalStoryboard;
+  for (const scene of validatedBoard.scenes)
+    narrationText.parse(applyPronunciations(scene.narration, validatedBoard.pronunciations));
   const animated = settings.format === 'animated';
   const {imageModel, speech, python} = await checkLocalModels(settings);
   const path = join(directory, 'local-storyboard.json');

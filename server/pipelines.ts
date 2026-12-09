@@ -154,7 +154,7 @@ export async function queuePaid(
 }
 
 export async function queueExport(form: Upload, job: Job, id: string, signal: AbortSignal) {
-  const {title, scenes, musicVolume, showCaptions, captionStyle} = exportRequest.parse(
+  const {title, scenes, musicVolume, showCaptions, captionStyle, pronunciations} = exportRequest.parse(
     JSON.parse(String(form.fields.get('storyboard'))),
   );
   const directory = jobDirectory(id);
@@ -187,7 +187,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   const storyboard = join(directory, 'storyboard.json');
   await writeFile(
     storyboard,
-    `${JSON.stringify({title, scenes: source, showCaptions, captionStyle}, null, 2)}\n`,
+    `${JSON.stringify({title, scenes: source, showCaptions, captionStyle, pronunciations}, null, 2)}\n`,
   );
   const music = await prepareMusic(
     form.files.has('music') ? uploadPart(form, 'music') : undefined,

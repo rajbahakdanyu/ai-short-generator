@@ -133,6 +133,7 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
 
     const editedBoard = {
       title: 'Reviewed title',
+      pronunciations: [{text: 'Reviewed', sayAs: 'Ree viewed'}],
       scenes: [
         {
           narration: 'Reviewed narration.',

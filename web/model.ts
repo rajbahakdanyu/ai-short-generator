@@ -1,6 +1,7 @@
 import type {CaptionStyle} from '../src/caption-style.ts';
 import type {KokoroVoice} from '../src/kokoro-voices.ts';
 import type {Scene} from '../src/project.ts';
+import type {Pronunciation} from '../src/pronunciation.ts';
 import type {PaidSelection} from '../src/providers/catalog.ts';
 import {FPS, narrationCaptions} from '../src/timing.ts';
 
@@ -26,6 +27,7 @@ export type Draft = {
   musicVolume?: number;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
+  pronunciations?: Pronunciation[];
 };
 export type Job = {
   phase: 'Uploading media' | 'Preparing scenes' | 'Rendering video' | 'Complete' | 'Failed' | 'Cancelled';
@@ -65,6 +67,7 @@ export type PaidInput = {
   videoKey?: string;
   board?: {
     title: string;
+    pronunciations?: Pronunciation[];
     scenes: Pick<DraftScene, 'name' | 'narration' | 'imagePrompt' | 'sources'>[];
   };
   resumeLimit?: number;

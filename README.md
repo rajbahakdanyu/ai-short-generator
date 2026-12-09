@@ -54,6 +54,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - Turn off **Burn captions into MP4** in the Scenes panel for a clean video. This saved project setting affects both preview and export without deleting captions. The preview's caption icon still hides captions only in the preview.
 - Expand **Caption appearance** to choose Classic, Documentary, Bold social, or Minimal subtitles. Adjust the system font, size, text colour, outline, and position for the whole project. Styles are saved with projects and editable drafts and are shared by preview and export. Choosing another preset resets the overrides; **Reset caption appearance** restores the original look.
 - Open **Safe-area guide settings** beside the preview caption button to show a guide and adjust its four margins. Guides follow the video in fullscreen and never appear in exports.
+- Use **Pronunciations** in the Scenes panel to add spoken aliases without rewriting the script. Review the spoken preview and the warning about affected recordings before applying changes.
 
 **Project → Open project folder** opens a folder containing `storyboard.json` or a prepared `project.json` and `assets/`. For a prepared project, Studio reuses the narration, captions, and scene lengths when exporting. For a storyboard, put the referenced stills and clips inside the selected folder.
 
@@ -93,6 +94,24 @@ The same optional `captionStyle` object works in CLI storyboards and prepared pr
 ```
 
 All fields are optional. Font sizes support 28-120 pixels, outlines 0-8 pixels, and edge offsets 0-800 pixels. Position is `top`, `middle`, or `bottom`; the edge offset is ignored for `middle`. SRT/VTT files remain plain caption text with timing rather than carrying the video's appearance.
+
+### Pronunciation dictionary
+
+The optional project-level `pronunciations` array maps written terms to plain spoken aliases:
+
+```json
+{
+  "pronunciations": [{ "text": "SQL", "sayAs": "sequel" }, { "text": "C++", "sayAs": "C plus plus" }]
+}
+```
+
+Matching ignores case, respects word boundaries (so `SQL` does not match inside `MySQL`), and treats punctuation literally. Phrases use their exact spacing. The leftmost, longest matching phrase wins; replacements never trigger other rules. Up to 50 entries are supported, with 80 characters of written text and 200 characters per alias. Expanded spoken narration must still fit 4,000 characters per scene.
+
+Kokoro and the configured paid speech providers receive the substituted text; scripts and newly generated captions keep the original written narration. These are spelling/spoken-text hints, not IPA or SSML support, so the provider still determines the exact pronunciation. Existing recordings are not altered just by rendering a prepared project.
+
+In Studio, applying changes marks only affected recordings out of date, including uploaded recordings. The dialog explains that regeneration or export uses the selected local Kokoro voice and rebuilds captions from the original narration, replacing manual caption edits. The old audio remains in the draft until replaced; **Project → Undo** restores the previous draft. Unaffected scenes keep their recordings and timing.
+
+The dictionary survives browser saves, editable drafts, folder/job imports, and exports. CLI storyboards and reviewed local/paid storyboards also accept it. Add it before preparing a paid storyboard's voices: resuming a job after its spoken text changes fails before further paid requests, rather than silently reusing or replacing checkpointed speech. Script-generation models do not invent dictionary entries.
 
 ### Safe-area guides
 

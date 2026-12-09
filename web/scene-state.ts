@@ -1,4 +1,12 @@
-import {captionIssue, maxCaptions, maxProjectFrames, maxSceneFrames, maxScenes} from '../src/project.ts';
+import {
+  captionIssue,
+  maxCaptions,
+  maxProjectFrames,
+  maxSceneFrames,
+  maxScenes,
+  narrationText,
+} from '../src/project.ts';
+import {applyPronunciations, type Pronunciation, pronunciationsSchema} from '../src/pronunciation.ts';
 import {type Asset, type Draft, type DraftScene, framesFor, freshScene} from './model.ts';
 
 export function newRecording(voice: Asset, seconds: number): Partial<DraftScene> {
@@ -8,6 +16,19 @@ export function newRecording(voice: Asset, seconds: number): Partial<DraftScene>
 export function exportSceneTiming(scene: DraftScene) {
   if (scene.voiceOutdated) return {};
   return {frames: scene.frames, captions: scene.voice ? scene.captions : undefined};
+}
+
+export function withPronunciations(draft: Draft, pronunciations: Pronunciation[]): Draft {
+  return {
+    ...draft,
+    pronunciations: pronunciations.length ? pronunciations : undefined,
+    scenes: draft.scenes.map((scene) =>
+      applyPronunciations(scene.narration, draft.pronunciations) ===
+      applyPronunciations(scene.narration, pronunciations)
+        ? scene
+        : {...scene, voiceOutdated: scene.voiceOutdated || !!scene.voice},
+    ),
+  };
 }
 
 export function scriptScenes(script: string): DraftScene[] {
@@ -22,6 +43,16 @@ export function scriptScenes(script: string): DraftScene[] {
 }
 
 export function exportIssue(draft: Draft) {
+  if (!pronunciationsSchema.safeParse(draft.pronunciations ?? []).success)
+    return 'Fix invalid pronunciation dictionary entries';
+  if (
+    draft.scenes.some(
+      (scene) =>
+        scene.narration.trim() &&
+        !narrationText.safeParse(applyPronunciations(scene.narration, draft.pronunciations)).success,
+    )
+  )
+    return 'Spoken narration must fit 4,000 characters per scene, including pronunciation overrides';
   const invalidCaptions = draft.scenes.some((scene) => {
     const {captions} = exportSceneTiming(scene);
     return (
