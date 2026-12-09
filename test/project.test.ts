@@ -28,8 +28,15 @@ test('unversioned prepared projects preserve editable metadata when saved again'
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {...input, version: 1});
 });
 
-test('reopening a prepared project preserves disabled caption burn-in without removing cues', async () => {
-  const project = {title: 'Clean video', scenes: [scene], showCaptions: false};
+test('reopening a prepared project preserves caption appearance and disabled burn-in without removing cues', async () => {
+  const captionStyle = {
+    preset: 'documentary',
+    fontFamily: 'serif',
+    color: '#abcdef',
+    position: 'top',
+    edgeOffset: 100,
+  };
+  const project = {title: 'Clean video', scenes: [scene], showCaptions: false, captionStyle};
   const files = [
     new File([JSON.stringify(project)], 'project.json'),
     new File(['image'], 'scene-1.jpg'),
@@ -39,9 +46,11 @@ test('reopening a prepared project preserves disabled caption burn-in without re
     Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
   const imported = await importFolder(files);
   assert.equal(imported.showCaptions, false);
+  assert.deepEqual(imported.captionStyle, captionStyle);
   assert.deepEqual(imported.scenes[0].captions, scene.captions);
   const parsed = projectSchema.parse(project);
   assert.equal(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).showCaptions, false);
+  assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).captionStyle, captionStyle);
 });
 
 test('captions must be ordered, non-overlapping, and within the scene', () => {

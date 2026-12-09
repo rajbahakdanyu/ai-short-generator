@@ -50,6 +50,7 @@ export async function exportForm(draft: Draft) {
       title: draft.title,
       musicVolume: draft.musicVolume,
       showCaptions: draft.showCaptions,
+      captionStyle: draft.captionStyle,
       scenes: draft.scenes.map((scene) => ({
         name: scene.name,
         sources: scene.sources,

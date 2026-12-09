@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {captionStyleSchema} from '../src/caption-style.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {localTopic} from '../src/local-topic.ts';
 import {paidBoardSchema} from '../src/paid.ts';
@@ -16,6 +17,7 @@ export const exportRequest = z.object({
   title: projectTitle,
   musicVolume: z.number().min(0).max(1).optional(),
   showCaptions: z.boolean().optional(),
+  captionStyle: captionStyleSchema.optional(),
   scenes: z
     .array(
       sceneMetadata.extend({

@@ -11,6 +11,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import {type CaptionStyle, captionCss} from './caption-style.ts';
 import {DiagramClip} from './diagram.tsx';
 import {FPS, type Scene} from './project.ts';
 
@@ -22,6 +23,7 @@ export type PlaybackProps = {
   preview?: boolean;
   firstIndex?: number;
   showCaptions?: boolean;
+  captionStyle?: CaptionStyle;
 };
 export const shortWidth = 1080;
 export const shortHeight = 1920;
@@ -31,11 +33,13 @@ function Slide({
   index,
   preview,
   showCaptions,
+  captionStyle,
 }: {
   scene: PlaybackScene;
   index: number;
   preview?: boolean;
   showCaptions?: boolean;
+  captionStyle?: CaptionStyle;
 }) {
   const [mediaError, setMediaError] = useState<Error>();
   if (mediaError) throw mediaError;
@@ -89,24 +93,7 @@ function Slide({
       <AbsoluteFill style={{background: 'linear-gradient(transparent 47%, #04050d60 70%, #04050de8 100%)'}} />
       {scene.audio && <Audio src={asset(scene.audio)} onError={onError} />}
       {showCaptions !== false && caption && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 352,
-            left: 80,
-            right: 144,
-            textAlign: 'left',
-            color: index === 0 ? '#ffdfa0' : '#fff',
-            fontFamily: 'Helvetica Neue, Arial, sans-serif',
-            fontWeight: 850,
-            fontSize: index === 0 ? 87 : 74,
-            letterSpacing: -2,
-            lineHeight: 1.02,
-            textWrap: 'balance',
-            textShadow: '0 3px 10px #03050c, 0 0 28px #03050c',
-            transform: `translateY(${captionRise}px)`,
-          }}
-        >
+        <div data-short-caption style={captionCss(captionStyle, index, captionRise)}>
           {caption.text}
         </div>
       )}
@@ -121,6 +108,7 @@ export function Short({
   preview,
   firstIndex = 0,
   showCaptions,
+  captionStyle,
 }: PlaybackProps) {
   const {durationInFrames} = useVideoConfig();
   const [musicError, setMusicError] = useState<Error>();
@@ -144,7 +132,13 @@ export function Short({
         start += scene.frames;
         return (
           <Sequence key={`${from}-${scene.audio ?? 'silent'}`} from={from} durationInFrames={scene.frames}>
-            <Slide scene={scene} index={index + firstIndex} preview={preview} showCaptions={showCaptions} />
+            <Slide
+              scene={scene}
+              index={index + firstIndex}
+              preview={preview}
+              showCaptions={showCaptions}
+              captionStyle={captionStyle}
+            />
           </Sequence>
         );
       })}

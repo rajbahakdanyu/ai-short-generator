@@ -32,8 +32,27 @@ editable-draft round trips, reopening/re-exporting, download responses, and
 native WebVTT parsing. Lint/type checks and the production build pass.
 The Snyk scan could not run because its tool and CLI are unavailable.
 
-**Next milestone:** #2 caption presets and styling, followed by #23 safe-area
-guides. Other entries below remain planned, not implemented.
+## Caption appearance
+
+**Completed: #2's preset and appearance-control step.**
+
+Classic preserves the existing default; Documentary, Bold social, and Minimal
+add project-wide styles with font, size, colour, outline, and position overrides.
+Persistence covers prepared projects, storyboards, editable drafts, browser saves,
+and exports. Preview and rendering use the same appearance resolver.
+
+Fonts use local system stacks; custom font packaging belongs to brand kits.
+Word-by-word karaoke is explicitly deferred to the #1 alignment work: the current
+phrase cues do not supply trustworthy word timestamps. This follow-up remains
+part of #2 rather than being considered delivered by the preset controls.
+
+Verification covers legacy opening emphasis, validated overrides, project
+round trips, and different actual rendered frames for custom styles. Browser
+checks cover keyboard controls, wrapping, persistence after reload, and editable
+draft-to-export round trips.
+
+**Next milestone:** #23 safe-area guides, then the #1 alignment-engine decision.
+Other entries below remain planned, not implemented.
 
 ## Delivery rules
 

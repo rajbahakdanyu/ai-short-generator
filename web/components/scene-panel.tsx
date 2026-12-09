@@ -2,6 +2,7 @@ import {ActionIcon, Button, NumberInput, Switch, Tooltip} from '@mantine/core';
 import {Film, Image as ImageIcon, Layers, Music2, Plus, X} from 'lucide-react';
 import {memo, useRef} from 'react';
 import {type Asset, type Draft, type DraftScene, sceneNumber, secondsFor} from '../model.ts';
+import {CaptionSettings} from './caption-settings.tsx';
 import {Thumbnail} from './preview.tsx';
 
 const SceneRow = memo(function SceneRow({
@@ -154,6 +155,10 @@ export function ScenePanel({
           const showCaptions = event.currentTarget.checked;
           setDraft((current) => ({...current, showCaptions}));
         }}
+      />
+      <CaptionSettings
+        value={draft.captionStyle}
+        change={(captionStyle) => setDraft((current) => ({...current, captionStyle}))}
       />
       <Soundtrack music={draft.music} volume={draft.musicVolume} setDraft={setDraft} />
     </section>

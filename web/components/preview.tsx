@@ -2,6 +2,7 @@ import {ActionIcon, SegmentedControl} from '@mantine/core';
 import {Player, type PlayerRef} from '@remotion/player';
 import {Captions, Film} from 'lucide-react';
 import {memo, useEffect, useRef, useState} from 'react';
+import type {CaptionStyle} from '../../src/caption-style.ts';
 import {type PlaybackProps, Short, shortHeight, shortWidth} from '../../src/composition.tsx';
 import {FPS} from '../../src/timing.ts';
 import {assetUrl} from '../assets.ts';
@@ -37,12 +38,14 @@ export function Preview({
   music,
   musicVolume,
   showCaptions,
+  captionStyle,
 }: {
   scenes: DraftScene[];
   selectedIndex: number;
   music?: Asset;
   musicVolume?: number;
   showCaptions?: boolean;
+  captionStyle?: CaptionStyle;
 }) {
   const [scope, setScope] = useState<'full' | 'scene'>('full');
   const [captions, setCaptions] = useState(true);
@@ -83,6 +86,7 @@ export function Preview({
     preview: true,
     firstIndex: scope === 'scene' ? selectedIndex : 0,
     showCaptions: showCaptions !== false && captions,
+    captionStyle,
     music: urlFor(music),
     musicVolume,
     scenes: visible.map((scene) => ({

@@ -52,6 +52,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - Select **Full Short** in the preview to play and scrub across scenes, or **Scene** to focus on the selected shot. The preview uses the same Remotion composition as export and plays available narration and the optional soundtrack.
 - Use **Export MP4** to render and download the video. The saved project and MP4 live under `output/studio-*/`. Use the soundtrack volume control to set its level in preview and export.
 - Turn off **Burn captions into MP4** in the Scenes panel for a clean video. This saved project setting affects both preview and export without deleting captions. The preview's caption icon still hides captions only in the preview.
+- Expand **Caption appearance** to choose Classic, Documentary, Bold social, or Minimal subtitles. Adjust the system font, size, text colour, outline, and position for the whole project. Styles are saved with projects and editable drafts and are shared by preview and export. Choosing another preset resets the overrides; **Reset caption appearance** restores the original look.
 
 **Project → Open project folder** opens a folder containing `storyboard.json` or a prepared `project.json` and `assets/`. For a prepared project, Studio reuses the narration, captions, and scene lengths when exporting. For a storyboard, put the referenced stills and clips inside the selected folder.
 
@@ -66,6 +67,31 @@ Custom API endpoints require an explicit key when entered in Studio and must use
 Studio listens on loopback. The editor and local MP4 export make no paid API calls. Studio accepts up to 256 MB per upload and 64 MB per file. Visuals support up to 4096 pixels per side. Prepared projects support up to 100 scenes, two minutes per scene, and ten minutes total.
 
 For a production frontend build, run `pnpm build` followed by `pnpm studio:preview`.
+
+### Caption appearance
+
+Classic preserves the original larger, warm-coloured opening caption until you override its size or text colour. The other presets use one appearance throughout. Colours should be checked against each scene; documentary and minimal presets include a dark backing, while bold captions use an outline.
+
+Sizes and edge distances are measured on the 1080 x 1920 output canvas. Fonts use sans-serif, serif, or monospace system stacks, so no font download is needed; exact glyphs can vary between operating systems. Caption line breaks are preserved and long words wrap. Word-by-word karaoke highlighting is deferred until audio alignment supplies word timings.
+
+The same optional `captionStyle` object works in CLI storyboards and prepared projects:
+
+```json
+{
+  "captionStyle": {
+    "preset": "documentary",
+    "fontFamily": "serif",
+    "fontSize": 64,
+    "color": "#ffffff",
+    "outlineWidth": 2,
+    "outlineColor": "#03050c",
+    "position": "bottom",
+    "edgeOffset": 300
+  }
+}
+```
+
+All fields are optional. Font sizes support 28-120 pixels, outlines 0-8 pixels, and edge offsets 0-800 pixels. Position is `top`, `middle`, or `bottom`; the edge offset is ignored for `middle`. SRT/VTT files remain plain caption text with timing rather than carrying the video's appearance.
 
 ### Download subtitles
 

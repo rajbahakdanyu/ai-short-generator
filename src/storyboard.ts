@@ -135,5 +135,5 @@ export async function buildStoryboard(
       });
     }
   }
-  return {title: board.title, scenes, showCaptions: board.showCaptions};
+  return {title: board.title, scenes, showCaptions: board.showCaptions, captionStyle: board.captionStyle};
 }

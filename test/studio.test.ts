@@ -172,6 +172,16 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       (await request('jobs')).some((entry: {id: string}) => entry.id === job.id),
       true,
     );
+    const captionStyle = {
+      preset: 'bold',
+      fontFamily: 'mono',
+      fontSize: 60,
+      color: '#00ff00',
+      outlineWidth: 2,
+      outlineColor: '#000000',
+      position: 'bottom',
+      edgeOffset: 300,
+    };
     const exportForm = new FormData();
     exportForm.set(
       'storyboard',
@@ -179,6 +189,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         title: 'Round trip',
         musicVolume: 0.25,
         showCaptions: false,
+        captionStyle,
         scenes: [{...manifest.scenes[0], kind: 'image', frames: 36}],
       }),
     );
@@ -197,6 +208,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.deepEqual(draft.scenes[0], {...manifest.scenes[0], frames: 36});
     assert.equal(draft.musicVolume, 0.25);
     assert.equal(draft.showCaptions, false);
+    assert.deepEqual(draft.captionStyle, captionStyle);
     assert.equal(result.hasCaptions, true);
     const exportedDirectory = join(directory, 'output', `studio-${exported.id}`);
     for (const format of ['srt', 'vtt'] as const) {
@@ -239,7 +251,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     await studio?.close();
     await writeFile(
       join(exportedDirectory, 'project.json'),
-      JSON.stringify({...draft, showCaptions: undefined}),
+      JSON.stringify({...draft, showCaptions: undefined, captionStyle: undefined}),
     );
     const exportManifest = join(directory, 'output', `studio-${exported.id}`, 'job.json');
     const interrupted = JSON.parse(await readFile(exportManifest, 'utf8'));
@@ -253,7 +265,20 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(local.resumeNeedsProviders, false);
     await request(`jobs/${exported.id}/resume`, {method: 'POST', headers: {'X-Short-Studio': '1'}});
     assert.equal((await waitFor(exported.id, 'Complete')).hasVideo, true);
-    assert.notDeepEqual(await captionFrame('default-captions.png'), withoutCaptions);
+    const defaultCaptions = await captionFrame('default-captions.png');
+    assert.notDeepEqual(defaultCaptions, withoutCaptions);
+
+    await studio?.close();
+    await writeFile(join(exportedDirectory, 'project.json'), JSON.stringify({...draft, showCaptions: true}));
+    await writeFile(
+      exportManifest,
+      JSON.stringify({...interrupted, phase: 'Rendering video', file: undefined}),
+    );
+    base = await openStudio();
+    await request(`jobs/${exported.id}/resume`, {method: 'POST', headers: {'X-Short-Studio': '1'}});
+    await waitFor(exported.id, 'Complete');
+    assert.notDeepEqual(await captionFrame('styled-captions.png'), defaultCaptions);
+    assert.deepEqual((await request(`jobs/${exported.id}/draft`)).manifest.captionStyle, captionStyle);
 
     await request(`jobs/${job.id}`, {method: 'DELETE', headers});
     assert.equal((await fetch(`${base}/jobs/${job.id}`)).status, 404);

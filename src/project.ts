@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {captionStyleSchema} from './caption-style.ts';
 import {diagramSchema} from './diagram.tsx';
 import {kokoroVoices} from './kokoro-voices.ts';
 import {FPS} from './timing.ts';
@@ -49,6 +50,7 @@ export const storyboardSchema = z.object({
   version: projectVersion,
   title: projectTitle,
   showCaptions: z.boolean().optional(),
+  captionStyle: captionStyleSchema.optional(),
   scenes: z
     .array(
       sceneMetadata
@@ -72,6 +74,7 @@ export const projectSchema = z
     version: projectVersion,
     title: projectTitle,
     showCaptions: z.boolean().optional(),
+    captionStyle: captionStyleSchema.optional(),
     scenes: z
       .array(
         sceneMetadata

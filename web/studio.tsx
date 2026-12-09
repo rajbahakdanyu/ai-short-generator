@@ -252,6 +252,7 @@ export function Studio() {
               music={draft.music}
               musicVolume={draft.musicVolume}
               showCaptions={draft.showCaptions}
+              captionStyle={draft.captionStyle}
             />
             <SceneTimeline scenes={draft.scenes} selectedId={scene.id} select={setSelectedId} />
           </section>

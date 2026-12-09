@@ -10,7 +10,7 @@ function namedScene(narration: string, index: number) {
 }
 
 async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
-  const {title, scenes, music, musicVolume, showCaptions} = storyboardSchema.parse(input);
+  const {title, scenes, music, musicVolume, showCaptions, captionStyle} = storyboardSchema.parse(input);
   return {
     title,
     scenes: await Promise.all(
@@ -29,6 +29,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
     ),
     musicVolume,
     showCaptions,
+    captionStyle,
     music: music ? await load(music, 'audio') : undefined,
   };
 }
@@ -39,7 +40,7 @@ async function loadVisual(scene: {video?: string; image?: string}, load: LoadAss
 }
 
 async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
-  const {title, scenes, music, musicVolume, showCaptions} = projectSchema.parse(input);
+  const {title, scenes, music, musicVolume, showCaptions, captionStyle} = projectSchema.parse(input);
   const fromAssets: LoadAsset = (file, kind) => load(`assets/${file}`, kind);
   return {
     title,
@@ -70,6 +71,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
     ),
     musicVolume,
     showCaptions,
+    captionStyle,
     music: music ? await fromAssets(music, 'audio') : undefined,
   };
 }

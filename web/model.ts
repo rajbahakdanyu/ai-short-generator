@@ -1,3 +1,4 @@
+import type {CaptionStyle} from '../src/caption-style.ts';
 import type {KokoroVoice} from '../src/kokoro-voices.ts';
 import type {Scene} from '../src/project.ts';
 import type {PaidSelection} from '../src/providers/catalog.ts';
@@ -24,6 +25,7 @@ export type Draft = {
   music?: Asset;
   musicVolume?: number;
   showCaptions?: boolean;
+  captionStyle?: CaptionStyle;
 };
 export type Job = {
   phase: 'Uploading media' | 'Preparing scenes' | 'Rendering video' | 'Complete' | 'Failed' | 'Cancelled';
