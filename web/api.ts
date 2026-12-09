@@ -49,6 +49,7 @@ export async function exportForm(draft: Draft) {
     JSON.stringify({
       title: draft.title,
       musicVolume: draft.musicVolume,
+      showCaptions: draft.showCaptions,
       scenes: draft.scenes.map((scene) => ({
         name: scene.name,
         sources: scene.sources,

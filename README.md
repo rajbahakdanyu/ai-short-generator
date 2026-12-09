@@ -43,6 +43,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - [Generate from the terminal or switch local models](#generate-from-the-terminal)
 - [Use your own script and visuals](#make-a-short-with-chatgpt-and-local-narration)
 - [Configure optional paid providers](#generate-from-a-topic-with-paid-providers)
+- [Implementation roadmap](ROADMAP.md)
 
 ## Edit a Short in Studio
 
@@ -50,6 +51,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - Pick a **Local voice** for each scene, then use **Generate voice** and **Play** to audition it. Heart is the default. Narration or voice edits mark the recording as outdated and keep the old edit in undo history. Voice replacement resets cue timing after confirmation. Upload your own recording or edit duration and individual cues in **Scene details**. Install Kokoro with `pnpm setup:voice` if it is missing. The bundled sample can preview and export without installing Kokoro.
 - Select **Full Short** in the preview to play and scrub across scenes, or **Scene** to focus on the selected shot. The preview uses the same Remotion composition as export and plays available narration and the optional soundtrack.
 - Use **Export MP4** to render and download the video. The saved project and MP4 live under `output/studio-*/`. Use the soundtrack volume control to set its level in preview and export.
+- Turn off **Burn captions into MP4** in the Scenes panel for a clean video. This saved project setting affects both preview and export without deleting captions. The preview's caption icon still hides captions only in the preview.
 
 **Project → Open project folder** opens a folder containing `storyboard.json` or a prepared `project.json` and `assets/`. For a prepared project, Studio reuses the narration, captions, and scene lengths when exporting. For a storyboard, put the referenced stills and clips inside the selected folder.
 
@@ -64,6 +66,16 @@ Custom API endpoints require an explicit key when entered in Studio and must use
 Studio listens on loopback. The editor and local MP4 export make no paid API calls. Studio accepts up to 256 MB per upload and 64 MB per file. Visuals support up to 4096 pixels per side. Prepared projects support up to 100 scenes, two minutes per scene, and ten minutes total.
 
 For a production frontend build, run `pnpm build` followed by `pnpm studio:preview`.
+
+### Download subtitles
+
+Prepared projects offer **Download SRT** and **Download VTT** in the generation/export dialog, including projects reopened through **Generation history**. Subtitle files use the final saved scene durations and caption cues on the full video timeline. They remain available when caption burn-in is off, and the exported video player can display the VTT as an optional caption track. Storyboard-only jobs need to be prepared first.
+
+Every successful render also writes `short.srt` and `short.vtt` beside `short.mp4`, including CLI renders. To disable burn-in when using `--storyboard` or `--render`, add `"showCaptions": false` at the top level of the storyboard or prepared project's JSON file. Files without this setting keep captions enabled.
+
+These exports do not improve estimated timing: review the cues before publishing. Times are rounded to milliseconds; blank cues or timings too short to represent produce an explicit error rather than silently disappearing.
+
+VTT preserves literal markup such as `<b>` as caption text. SRT is written as plain text, but some SRT players interpret HTML-style tags; use VTT when that distinction matters.
 
 ## Generate from the terminal
 
@@ -133,7 +145,7 @@ Narration sets the scene length. Clips are cropped to fill the vertical frame an
 
 Append `--music /path/to/track.mp3` to mix a local track under the narration. The final export is a 1080 × 1920, 30 fps H.264 MP4 with AAC audio.
 
-Each run prints a unique directory under `output/` containing the source storyboard, `project.json`, the prepared visuals and narration in `assets/`, and `short.mp4`. Caption timing is estimated from each scene's narration length. Add `--prepare-only` to stop after creating `project.json` and the media files. You can edit captions in `project.json` and rerender without regenerating narration, or open that folder in Studio.
+Each run prints a unique directory under `output/` containing the source storyboard, `project.json`, the prepared visuals and narration in `assets/`, and, after rendering, `short.mp4`, `short.srt`, and `short.vtt`. Caption timing is estimated from each scene's narration length. Add `--prepare-only` to stop after creating `project.json` and the media files. You can edit captions in `project.json` and rerender without regenerating narration, or open that folder in Studio.
 
 ```sh
 pnpm generate --render output/your-project-directory

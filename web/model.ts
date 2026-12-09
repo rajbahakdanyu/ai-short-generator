@@ -18,7 +18,13 @@ export type DraftScene = {
   voiceOutdated?: boolean;
   captions?: Scene['captions'];
 };
-export type Draft = {title: string; scenes: DraftScene[]; music?: Asset; musicVolume?: number};
+export type Draft = {
+  title: string;
+  scenes: DraftScene[];
+  music?: Asset;
+  musicVolume?: number;
+  showCaptions?: boolean;
+};
 export type Job = {
   phase: 'Uploading media' | 'Preparing scenes' | 'Rendering video' | 'Complete' | 'Failed' | 'Cancelled';
   progress: number;
@@ -26,6 +32,7 @@ export type Job = {
   id?: string;
   hasDraft?: boolean;
   hasVideo?: boolean;
+  hasCaptions?: boolean;
   hasStoryboard?: boolean;
   localMode?: 'direct' | 'plan' | 'prepare';
   detail?: string;

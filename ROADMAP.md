@@ -1,0 +1,203 @@
+# Short Studio implementation roadmap
+
+This is a multi-release plan for the 50 proposed improvements, not a commitment
+to implement them all in one change. Numbers below match the original idea list.
+Deliver independently useful milestones and keep the existing local-first
+workflow working throughout.
+
+## First milestone: subtitle delivery
+
+**Completed: #3, SRT/VTT export and optional caption burn-in.**
+
+- Serialize saved caption cues onto the full video's timeline using scene frame
+  counts, including gaps and scenes without captions.
+- Download SRT and WebVTT from prepared Studio jobs; save sidecars beside rendered
+  MP4s for both Studio and CLI workflows.
+- Add a persistent project setting controlling burned-in captions, separate from
+  the existing preview-only visibility control.
+- Preserve that setting through preview, export, reopening, editable drafts,
+  browser saves, and CLI storyboard/project workflows.
+- Keep captions on when older files omit the setting. Disabling burn-in must not
+  delete caption text or timing.
+- Test timestamps, text escaping, file/API output, import/export round trips, and
+  rendered output with and without captions.
+
+This milestone reuses existing caption timings. It does **not** add speech
+recognition or claim to improve alignment accuracy.
+
+Verification includes subtitle serialization tests, API/file checks, prepared
+project round trips, and comparing actual rendered frames with burn-in disabled
+and with the legacy default. Browser checks cover saved-setting persistence,
+editable-draft round trips, reopening/re-exporting, download responses, and
+native WebVTT parsing. Lint/type checks and the production build pass.
+The Snyk scan could not run because its tool and CLI are unavailable.
+
+**Next milestone:** #2 caption presets and styling, followed by #23 safe-area
+guides. Other entries below remain planned, not implemented.
+
+## Delivery rules
+
+- Defaults and existing project files remain compatible; introduce explicit
+  migrations if a future change cannot be additive.
+- Keep paid requests opt-in. Retries, variants, batches, and upgrades must explain
+  possible charges and must not silently repeat an ambiguous paid submission.
+- Preserve original assets and user edits; show what regeneration invalidates.
+- Validate the actual output, not only the UI or a successful HTTP response.
+- Do not store provider secrets in project files, caches, logs, or export bundles.
+- Each milestone includes directly related docs and focused regression tests.
+- Use existing tooling first. New models, services, dependencies, and distribution
+  frameworks require an explicit choice at the relevant milestone.
+- Do not begin multiple large milestones in the same patch.
+
+## Foundation track: run alongside every phase
+
+These are delivery safeguards, not features to postpone until the end.
+
+| Idea | Work                               | Completion criteria                                                                                                                                       |
+| ---- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #46  | Browser end-to-end tests           | Deterministic import, edit, voice replacement, save/reopen, and export journeys run without real paid requests; failures include useful diagnostics.      |
+| #47  | Visual/render regression tests     | Fixed media and selected frames detect caption, framing, and layout regressions; intentional changes have reviewable baselines.                           |
+| #48  | Project-format compatibility tests | Fixtures from supported older formats reopen without losing metadata, media, or settings; incompatible versions receive explicit errors.                  |
+| #49  | Failure-injection tests            | Cancellation, timeouts, partial writes, invalid checkpoints, and interrupted paid submissions demonstrate safe recovery and no silent duplicate charging. |
+
+Start with tests directly required by the first milestone. Select a permanent
+browser test runner before expanding #46; do not add a broad test platform merely
+to finish the subtitle change.
+
+## Phase 1: captions, narration, and finishing quality
+
+Depends on existing prepared-project timing and the foundation track.
+
+| Idea | Work                        | Completion criteria                                                                                                                                                                                                      |
+| ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #3   | Subtitle delivery           | First-milestone criteria above pass; completed outputs and legacy prepared projects can supply valid SRT/VTT.                                                                                                            |
+| #2   | Caption presets and styling | Styles are saved with the project and match preview/export; font loading, wrapping, contrast, and safe placement are tested.                                                                                             |
+| #23  | Platform safe-area guides   | Configurable guides overlay preview only; users can adjust margins without baking guides into the video.                                                                                                                 |
+| #1   | Audio-aligned captions      | A selected alignment engine processes the actual recording, preserves reviewed wording where supported, and produces validated ordered timings. Benchmark representative recordings before choosing a quality threshold. |
+| #4   | Pronunciation dictionary    | Per-project pronunciation overrides affect generated speech without silently changing displayed captions; unsupported providers explain their limits.                                                                    |
+| #5   | Audio mixing                | Narration loudness controls and music ducking match preview/export; clipping and silence are handled and users can bypass processing.                                                                                    |
+| #10  | Waveform timeline           | Users can inspect recordings and edit cue timing against waveforms; edits remain valid and undoable.                                                                                                                     |
+
+Suggested sequence: #3, #2/#23, choose the #1 engine, then #4/#5/#10.
+Alignment needs a decision about local engine, model download size, licensing,
+languages, hardware support, and whether remote alignment is ever allowed.
+
+## Phase 2: selective regeneration and recovery
+
+Depends on project compatibility tests. Design asset identity and invalidation
+before exposing more regeneration buttons.
+
+| Idea | Work                          | Completion criteria                                                                                                                                |
+| ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #26  | Dependency-aware regeneration | Narration, voice, timing, visual, and style changes have documented invalidation rules; unrelated valid assets are reused.                         |
+| #16  | Per-scene visual regeneration | A scene can replace its image or clip without changing narration or other scenes; failure leaves the previous visual usable.                       |
+| #27  | Scene version history         | Users can compare and restore coherent versions of narration, prompts, media, and timings; retained assets have clear ownership and cleanup rules. |
+| #30  | Granular local recovery       | Valid completed local stages survive cancellation/restart; incomplete or incompatible artifacts are detected instead of reused blindly.            |
+| #35  | Generation cache              | Cache identity includes content, settings, model/version, and relevant processing versions; force-regenerate and cache cleanup are explicit.       |
+
+Checkpoint formats and asset fingerprints are shared by #26, #30, and #35.
+Apply #49's interruption tests before relying on them for paid operations.
+
+## Phase 3: editing, branding, and output formats
+
+Depends on Phase 1's style persistence and Phase 2's invalidation rules.
+
+| Idea | Work                       | Completion criteria                                                                                                                     |
+| ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |
+| #7   | Crop/focal-point editing   | Saved framing preserves the selected subject at each supported output ratio and matches preview/export.                                 |
+| #8   | Pan-and-zoom editing       | Start/end framing and motion intensity are saved per scene; a no-motion option is supported.                                            |
+| #9   | Transitions                | Cuts, fades, and crossfades have defined overlap rules; duration, audio, and global subtitle timing remain consistent.                  |
+| #21  | Brand kits                 | Reusable fonts, colours, logos, caption styling, and title/end cards can be applied without silently overwriting scene-specific edits.  |
+| #22  | Multiple aspect ratios     | Portrait, square, and landscape compositions use a shared layout model; preview, crop tools, exports, and captions agree.               |
+| #24  | Export quality presets     | Presets expose their resolution/encoding settings, preserve an advanced override path, and are verified against actual output metadata. |
+| #25  | Cover editor               | Users select a frame, crop it, add text, and download a correctly sized cover without altering the video.                               |
+
+Before #9/#22, define a shared timeline/layout model. Do not independently compute
+transition overlaps or output geometry in the preview, renderer, and subtitle
+exporter. Font and artwork redistribution must respect their licences.
+
+## Phase 4: storytelling and reusable visuals
+
+Depends on storyboard review, Phase 2 scene versions, and spending controls for
+paid variants. #37's ledger should precede paid multi-candidate generation.
+
+| Idea | Work                        | Completion criteria                                                                                                                             |
+| ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                |
+| #12  | Story structure templates   | Templates define editable beat structures, not rigid finished scripts; user content survives switching or cancelling.                           |
+| #13  | Duration budgeting          | Planned scene budgets are compared with measured speech duration; shortening or extending requires an explicit action.                          |
+| #14  | Selected-text rewrites      | Rewrites affect only selected text, support comparison/undo, and do not silently overwrite subsequent edits.                                    |
+| #15  | Source-to-storyboard        | Claims retain source passages/links; unsupported claims are marked for review. URL fetching needs content limits and network-boundary controls. |
+| #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                          |
+| #18  | Reference images            | Supported providers accept user-supplied references; capability, privacy, ownership, and cost limits are visible before upload.                 |
+| #19  | Visual candidate comparison | Users approve the number/cost of candidates and choose one without losing previous assets; rejected candidates have a cleanup policy.           |
+| #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.                   |
+
+Source support does not imply automated fact verification. Build a review aid,
+not an unsupported truth or plagiarism score.
+
+## Phase 5: operations, models, and resource management
+
+Parts can move earlier when they unblock other phases. Queue work depends on
+Phase 2 recovery; batch generation depends on queue and preflight controls.
+
+| Idea | Work                           | Completion criteria                                                                                                                   |
+| ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |
+| #37  | Cost ledger                    | Attempts, usage reported by providers, and estimates are distinct; missing billing data is never presented as a confirmed cost.       |
+| #39  | Provider activity log          | Redacted stage/provider/model/outcome/timing events help diagnose failures without storing credentials or prompts by default.         |
+| #34  | Timing breakdown and estimates | Measured stage times are visible; estimates indicate uncertainty and use relevant hardware/model history.                             |
+| #40  | Diagnostics wizard             | Checks each dependency with actionable guidance; proposed installations or environment changes require confirmation.                  |
+| #31  | Model manager                  | Models show size, capabilities, provenance, licence, and usage; downloads verify integrity and removal warns about dependencies.      |
+| #32  | Hardware-aware suggestions     | Settings are based on measured capabilities and tested compatibility, with a manual override and clear trade-offs.                    |
+| #33  | Quick-draft mode               | Low-cost drafts are visibly identified; upgrading approved scenes shows what changes and what additional work/cost is required.       |
+| #28  | Job queue                      | Initially preserve one active worker; queued jobs can be reordered/cancelled and survive restart without persisting tab-only secrets. |
+| #29  | Batch topics                   | Imports create reviewable storyboards; batch media generation requires approval and enforces limits at execution time.                |
+| #38  | Storage dashboard              | Measures models, caches, intermediates, and final outputs separately; cleanup previews exact targets and protects referenced assets.  |
+
+Choose whether queues persist credentials through an OS keychain or require
+re-entry. Do not expand concurrency until memory limits, cancellation, and
+provider rate limits are tested.
+
+## Phase 6: series, languages, and publishing
+
+Depends on reusable settings, metadata, caption alignment, output formats, and
+preflight controls. Keep publishing integrations optional.
+
+| Idea | Work                           | Completion criteria                                                                                                                                             |
+| ---- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #41  | Series presets                 | Episodes share vocabulary, narrator, structure, and style while retaining per-episode overrides and asset attribution.                                          |
+| #42  | Publishing package             | A portable bundle includes video, subtitles, cover, editable publishing text, and source credits with no credentials.                                           |
+| #43  | Multilingual variants          | Approved scripts are translated for review, language-compatible voices/alignment are selected, and recordings get new timings without overwriting the original. |
+| #44  | Upload as draft                | Select one platform first; approved OAuth scopes, secure token storage, explicit uploads, and recoverable failures precede further integrations.                |
+| #45  | Performance-informed iteration | Optional imported metrics retain their source/date and limitations; comparisons do not claim causality or promise virality.                                     |
+
+Choose the first publishing platform and its API constraints before #44.
+Translation requires human review; visual reuse must account for language-specific
+text, cultural context, and timing.
+
+## Phase 7: desktop distribution
+
+Depends on stable local services, diagnostics, model management, project storage,
+and end-to-end tests.
+
+| Idea | Work                     | Completion criteria                                                                                                              |
+| ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| #50  | Packaged Mac application | Installation, launch, shutdown, updates, model storage, diagnostics, and uninstall behavior are tested on a clean supported Mac. |
+
+Choose the desktop framework only after prototyping integration with Node,
+FFmpeg, Python, and Remotion. Review bundled dependency licences, signing and
+notarization requirements, update verification, and user-data retention. A local
+desktop package does not implicitly add a public/hosted server mode.
+
+## Milestone completion checklist
+
+1. Confirm the next bounded scope and any outstanding technology/product choices.
+2. Specify input/output contracts and backwards compatibility before editing.
+3. Implement the complete path, including persistence, preview, export, and errors.
+4. Add focused tests that fail without the feature and cover relevant edge cases.
+5. Run relevant tests and `pnpm check`; build and browser-check frontend changes.
+6. Run the configured security scan when available; disclose blocked validation.
+7. Update documentation and this roadmap with verified completion and limitations.
+8. Review the diff before committing; commits and publication require a separate request.

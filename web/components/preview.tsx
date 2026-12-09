@@ -36,11 +36,13 @@ export function Preview({
   selectedIndex,
   music,
   musicVolume,
+  showCaptions,
 }: {
   scenes: DraftScene[];
   selectedIndex: number;
   music?: Asset;
   musicVolume?: number;
+  showCaptions?: boolean;
 }) {
   const [scope, setScope] = useState<'full' | 'scene'>('full');
   const [captions, setCaptions] = useState(true);
@@ -80,7 +82,7 @@ export function Preview({
   const inputProps: PlaybackProps = {
     preview: true,
     firstIndex: scope === 'scene' ? selectedIndex : 0,
-    showCaptions: captions,
+    showCaptions: showCaptions !== false && captions,
     music: urlFor(music),
     musicVolume,
     scenes: visible.map((scene) => ({
@@ -121,7 +123,9 @@ export function Preview({
         <ActionIcon
           variant="subtle"
           aria-label="Toggle preview captions"
-          aria-pressed={captions}
+          aria-pressed={showCaptions !== false && captions}
+          disabled={showCaptions === false}
+          title="Preview only. Use Burn captions into MP4 to change the exported video."
           onClick={() => setCaptions(!captions)}
         >
           <Captions size={18} />

@@ -13,6 +13,7 @@ const draftFile = z.object({
   format: z.literal('short-studio-draft'),
   version: projectVersion,
   title: z.string().max(200),
+  showCaptions: z.boolean().optional(),
   scenes: z
     .array(
       z.object({
@@ -82,7 +83,7 @@ export async function downloadDraft(draft: Draft) {
 
 export async function openDraftFile(file: File): Promise<Draft> {
   if (file.size > maxFileBytes) throw new Error('Editable draft files support up to 256 MB.');
-  const {scenes, title, music, musicVolume} = draftFile.parse(JSON.parse(await file.text()));
+  const {scenes, title, music, musicVolume, showCaptions} = draftFile.parse(JSON.parse(await file.text()));
   async function decode(asset: z.infer<typeof encodedAsset> | undefined, kinds: Asset['kind'][]) {
     if (!asset) return;
     const {name, kind, data} = asset;
@@ -102,5 +103,5 @@ export async function openDraftFile(file: File): Promise<Draft> {
       voice: await decode(voice, ['audio']),
     });
   }
-  return {title, scenes: items, music: await decode(music, ['audio']), musicVolume};
+  return {title, scenes: items, music: await decode(music, ['audio']), musicVolume, showCaptions};
 }

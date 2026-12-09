@@ -251,6 +251,7 @@ export function Studio() {
               selectedIndex={index}
               music={draft.music}
               musicVolume={draft.musicVolume}
+              showCaptions={draft.showCaptions}
             />
             <SceneTimeline scenes={draft.scenes} selectedId={scene.id} select={setSelectedId} />
           </section>

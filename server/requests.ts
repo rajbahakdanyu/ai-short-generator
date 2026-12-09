@@ -15,6 +15,7 @@ import {idPattern} from './jobs.ts';
 export const exportRequest = z.object({
   title: projectTitle,
   musicVolume: z.number().min(0).max(1).optional(),
+  showCaptions: z.boolean().optional(),
   scenes: z
     .array(
       sceneMetadata.extend({

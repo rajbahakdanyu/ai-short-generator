@@ -1,4 +1,4 @@
-import {ActionIcon, Button, NumberInput, Tooltip} from '@mantine/core';
+import {ActionIcon, Button, NumberInput, Switch, Tooltip} from '@mantine/core';
 import {Film, Image as ImageIcon, Layers, Music2, Plus, X} from 'lucide-react';
 import {memo, useRef} from 'react';
 import {type Asset, type Draft, type DraftScene, sceneNumber, secondsFor} from '../model.ts';
@@ -145,6 +145,16 @@ export function ScenePanel({
           Add scene
         </Button>
       </div>
+      <Switch
+        m="md"
+        label="Burn captions into MP4"
+        description="Applies to preview and export. SRT/VTT downloads remain available."
+        checked={draft.showCaptions !== false}
+        onChange={(event) => {
+          const showCaptions = event.currentTarget.checked;
+          setDraft((current) => ({...current, showCaptions}));
+        }}
+      />
       <Soundtrack music={draft.music} volume={draft.musicVolume} setDraft={setDraft} />
     </section>
   );

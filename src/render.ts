@@ -6,8 +6,10 @@ import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {bundle} from '@remotion/bundler';
 import {makeCancelSignal, renderMedia, selectComposition} from '@remotion/renderer';
+import {writeAtomic} from './checkpoint.ts';
 import type {Diagram} from './diagram.tsx';
 import {projectSchema} from './project.ts';
+import {subtitleText} from './subtitles.ts';
 
 const compositionSources = [
   'diagram.tsx',
@@ -68,6 +70,8 @@ export async function renderShort(
 ) {
   signal?.throwIfAborted();
   const inputProps = projectSchema.parse(JSON.parse(await readFile(join(directory, 'project.json'), 'utf8')));
+  const srt = subtitleText(inputProps.scenes, 'srt');
+  const vtt = subtitleText(inputProps.scenes, 'vtt');
   const serveUrl = await projectBundle(join(directory, 'assets'));
   const output = join(directory, 'short.mp4');
   const temporaryOutput = join(directory, `short-${randomUUID()}.mp4`);
@@ -101,6 +105,9 @@ export async function renderShort(
         }
       },
     });
+    signal?.throwIfAborted();
+    await writeAtomic(join(directory, 'short.srt'), srt);
+    await writeAtomic(join(directory, 'short.vtt'), vtt);
     await rename(temporaryOutput, output);
     return output;
   } finally {

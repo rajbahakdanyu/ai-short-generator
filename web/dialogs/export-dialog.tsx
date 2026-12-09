@@ -122,8 +122,14 @@ export function ExportDialog({
         )}
         {videoUrl && (
           <>
-            {/* biome-ignore lint/a11y/useMediaCaption: Remotion burns captions into the exported video. */}
-            <video className="export-video" src={videoUrl} controls playsInline preload="metadata" />
+            <video className="export-video" src={videoUrl} controls playsInline preload="metadata">
+              <track
+                kind="captions"
+                src={`/api/studio/jobs/${id}/captions.vtt`}
+                srcLang="und"
+                label="Captions"
+              />
+            </video>
             <Button
               component="a"
               className="primary"
@@ -133,6 +139,23 @@ export function ExportDialog({
             >
               Download MP4
             </Button>
+          </>
+        )}
+        {!running && id && job.hasCaptions && (
+          <>
+            <p>Subtitle files use the prepared project timings, even when captions are not burned in.</p>
+            {(['srt', 'vtt'] as const).map((format) => (
+              <Button
+                key={format}
+                component="a"
+                variant="default"
+                href={`/api/studio/jobs/${id}/captions.${format}`}
+                download={`short.${format}`}
+                leftSection={<ArrowDownToLine size={16} />}
+              >
+                Download {format.toUpperCase()}
+              </Button>
+            ))}
           </>
         )}
       </div>

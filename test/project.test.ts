@@ -8,6 +8,7 @@ import {downloadAsset} from '../src/providers/asset-download.ts';
 import {paidProviders} from '../src/providers/config.ts';
 import {readProviderBytes} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
+import {importFolder} from '../web/project-import.ts';
 import {exportSceneTiming, newRecording} from '../web/scene-state.ts';
 
 const scene = {
@@ -25,6 +26,22 @@ test('unversioned prepared projects preserve editable metadata when saved again'
   const input = {title: 'Demo', scenes: [scene], music: 'music.wav', musicVolume: 0.21};
   const prepared = projectSchema.parse(input);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {...input, version: 1});
+});
+
+test('reopening a prepared project preserves disabled caption burn-in without removing cues', async () => {
+  const project = {title: 'Clean video', scenes: [scene], showCaptions: false};
+  const files = [
+    new File([JSON.stringify(project)], 'project.json'),
+    new File(['image'], 'scene-1.jpg'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.equal(imported.showCaptions, false);
+  assert.deepEqual(imported.scenes[0].captions, scene.captions);
+  const parsed = projectSchema.parse(project);
+  assert.equal(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).showCaptions, false);
 });
 
 test('captions must be ordered, non-overlapping, and within the scene', () => {

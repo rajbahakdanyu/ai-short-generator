@@ -113,8 +113,9 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       headers,
       body: JSON.stringify({mode: 'plan', topic: 'Test', selection}),
     });
-    await waitFor(plan.id, 'Complete');
+    assert.equal((await waitFor(plan.id, 'Complete')).hasCaptions, false);
     assert.deepEqual((await request(`jobs/${plan.id}/draft`)).manifest, board);
+    assert.equal((await fetch(`${base}/jobs/${plan.id}/captions.vtt`)).status, 404);
 
     const form = new FormData();
     form.set(
@@ -158,7 +159,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       ).id,
       job.id,
     );
-    await waitFor(job.id, 'Complete');
+    assert.equal((await waitFor(job.id, 'Complete')).hasCaptions, true);
     const {manifest} = await request(`jobs/${job.id}/draft`);
     assert.equal(manifest.version, 1);
     assert.equal(manifest.music, 'music.wav');
@@ -177,6 +178,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       JSON.stringify({
         title: 'Round trip',
         musicVolume: 0.25,
+        showCaptions: false,
         scenes: [{...manifest.scenes[0], kind: 'image', frames: 36}],
       }),
     );
@@ -194,11 +196,51 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     const draft = (await request(`jobs/${exported.id}/draft`)).manifest;
     assert.deepEqual(draft.scenes[0], {...manifest.scenes[0], frames: 36});
     assert.equal(draft.musicVolume, 0.25);
+    assert.equal(draft.showCaptions, false);
+    assert.equal(result.hasCaptions, true);
+    const exportedDirectory = join(directory, 'output', `studio-${exported.id}`);
+    for (const format of ['srt', 'vtt'] as const) {
+      const response = await fetch(`${base}/jobs/${exported.id}/captions.${format}`);
+      assert.equal(response.status, 200);
+      assert.equal(
+        response.headers.get('content-type'),
+        `${format === 'srt' ? 'application/x-subrip' : 'text/vtt'}; charset=utf-8`,
+      );
+      const content = await response.text();
+      const separator = format === 'srt' ? ',' : '.';
+      assert.equal(
+        content,
+        `${format === 'vtt' ? 'WEBVTT\n\n' : ''}1\n00:00:00${separator}000 --> 00:00:01${separator}000\nFirst scene.\n\n`,
+      );
+      assert.equal(await readFile(join(exportedDirectory, `short.${format}`), 'utf8'), content);
+    }
     const video = await fetch(`${base}/jobs/${exported.id}/video`, {headers: {Range: 'bytes=0-15'}});
     assert.equal(video.status, 206);
     assert.equal((await video.arrayBuffer()).byteLength, 16);
+    async function captionFrame(name: string) {
+      const frame = join(directory, name);
+      await run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        join(exportedDirectory, 'short.mp4'),
+        '-ss',
+        '0.3',
+        '-vf',
+        'crop=1080:700:0:1000',
+        '-frames:v',
+        '1',
+        frame,
+      ]);
+      return readFile(frame);
+    }
+    const withoutCaptions = await captionFrame('without-captions.png');
 
     await studio?.close();
+    await writeFile(
+      join(exportedDirectory, 'project.json'),
+      JSON.stringify({...draft, showCaptions: undefined}),
+    );
     const exportManifest = join(directory, 'output', `studio-${exported.id}`, 'job.json');
     const interrupted = JSON.parse(await readFile(exportManifest, 'utf8'));
     await writeFile(
@@ -211,6 +253,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(local.resumeNeedsProviders, false);
     await request(`jobs/${exported.id}/resume`, {method: 'POST', headers: {'X-Short-Studio': '1'}});
     assert.equal((await waitFor(exported.id, 'Complete')).hasVideo, true);
+    assert.notDeepEqual(await captionFrame('default-captions.png'), withoutCaptions);
 
     await request(`jobs/${job.id}`, {method: 'DELETE', headers});
     assert.equal((await fetch(`${base}/jobs/${job.id}`)).status, 404);

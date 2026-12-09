@@ -98,6 +98,7 @@ export function jobStatus(job: Job) {
     resumeNeedsProviders: !!job.paid,
     hasVideo: !!job.file,
     hasDraft: !!job.draft,
+    hasCaptions: job.draft === 'project.json',
     hasStoryboard: job.draft === 'local-storyboard.json',
     localMode: job.local?.mode,
   };

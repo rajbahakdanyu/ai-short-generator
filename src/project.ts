@@ -48,6 +48,7 @@ export const audioFilename = z.string().regex(/^scene-\d+\.wav$/);
 export const storyboardSchema = z.object({
   version: projectVersion,
   title: projectTitle,
+  showCaptions: z.boolean().optional(),
   scenes: z
     .array(
       sceneMetadata
@@ -70,6 +71,7 @@ export const projectSchema = z
   .object({
     version: projectVersion,
     title: projectTitle,
+    showCaptions: z.boolean().optional(),
     scenes: z
       .array(
         sceneMetadata

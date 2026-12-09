@@ -9,8 +9,10 @@ import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
+import {projectSchema} from '../src/project.ts';
 import {paidProviders, setting} from '../src/providers/config.ts';
 import {generateNarration} from '../src/storyboard.ts';
+import {subtitleText} from '../src/subtitles.ts';
 import {isLocalRequest, json, mediaType, readJson, serveMedia} from './http.ts';
 import {createJobRunner, type PendingJob} from './job-runner.ts';
 import {
@@ -207,6 +209,19 @@ async function sendJobResource(
     return serveMedia(req, res, job.file, 'video/mp4');
   if (!job.draft) return notFound(res);
   if (resource === 'draft') return json(res, 200, await readDraft(id, job.draft, job.local));
+  if (job.draft === 'project.json' && (resource === 'captions.srt' || resource === 'captions.vtt')) {
+    const {manifest} = await readDraft(id, job.draft, job.local);
+    const project = projectSchema.parse(manifest);
+    const format = resource === 'captions.srt' ? 'srt' : 'vtt';
+    const text = subtitleText(project.scenes, format);
+    res.writeHead(200, {
+      'Content-Type': `${format === 'srt' ? 'application/x-subrip' : 'text/vtt'}; charset=utf-8`,
+      'Content-Disposition': `${format === 'srt' ? 'attachment' : 'inline'}; filename="short.${format}"`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.end(text);
+  }
   const asset = resource.match(/^assets\/((?:scene-\d+\.(?:jpg|mp4|wav))|music\.wav)$/);
   if (!asset) return notFound(res);
   return serveMedia(req, res, join(jobDirectory(id), 'assets', asset[1]), mediaType(asset[1]));
