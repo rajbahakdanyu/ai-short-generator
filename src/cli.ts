@@ -90,7 +90,9 @@ async function main() {
       ? {...source, scenes: source.scenes.map((scene) => ({...scene, kokoroVoice: voice}))}
       : source;
   const provider =
-    topic || resume ? paidProviders(planOnly, voice ? {voice: {voice}} : undefined) : undefined;
+    topic || resume
+      ? paidProviders(planOnly, voice ? {voice: {voice}} : undefined, false, Boolean(resume))
+      : undefined;
   if (voice && provider && provider.voice?.provider !== 'kokoro') {
     throw new Error('--kokoro-voice requires VOICE_PROVIDER=kokoro in paid mode.');
   }
