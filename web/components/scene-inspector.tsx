@@ -139,6 +139,7 @@ export function SceneInspector({
   voiceLoading,
   generateVoice,
   setError,
+  pausePreview,
 }: {
   scene: DraftScene;
   index: number;
@@ -150,6 +151,7 @@ export function SceneInspector({
   voiceLoading: boolean;
   generateVoice: () => Promise<void>;
   setError: (message: string) => void;
+  pausePreview: () => void;
 }) {
   const narrationPicker = useRef<HTMLInputElement>(null);
   const patch = (update: Partial<DraftScene>) => patchScene(scene.id, update);
@@ -299,7 +301,7 @@ export function SceneInspector({
             }}
           />
         </div>
-        <CaptionEditor scene={scene} patch={patch} setError={setError} />
+        <CaptionEditor scene={scene} patch={patch} setError={setError} pausePreview={pausePreview} />
       </div>
     </section>
   );

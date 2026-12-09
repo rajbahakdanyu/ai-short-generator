@@ -56,6 +56,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 - Open **Safe-area guide settings** beside the preview caption button to show a guide and adjust its four margins. Guides follow the video in fullscreen and never appear in exports.
 - Use **Pronunciations** in the Scenes panel to add spoken aliases without rewriting the script. Review the spoken preview and the warning about affected recordings before applying changes.
 - Enable **Audio mix** below the soundtrack controls to adjust narration volume, duck music during speech, and protect the combined signal from clipping. Switch it off to bypass this additional processing.
+- Expand **Captions** in the scene inspector and open **Waveform timeline** to inspect the original recording, select a cue, and drag its start/end timing handles. Arrow keys provide 0.01-second precision; each gesture is undoable from **Project** after closing the window.
 
 **Project → Open project folder** opens a folder containing `storyboard.json` or a prepared `project.json` and `assets/`. For a prepared project, Studio reuses the narration, captions, and scene lengths when exporting. For a storyboard, put the referenced stills and clips inside the selected folder.
 
@@ -95,6 +96,14 @@ The same optional `captionStyle` object works in CLI storyboards and prepared pr
 ```
 
 All fields are optional. Font sizes support 28-120 pixels, outlines 0-8 pixels, and edge offsets 0-800 pixels. Position is `top`, `middle`, or `bottom`; the edge offset is ignored for `middle`. SRT/VTT files remain plain caption text with timing rather than carrying the video's appearance.
+
+### Waveform caption timing
+
+Waveforms are decoded locally in the browser only when the editor is opened. They show the original recording, not the mixed soundtrack. The display follows the scene's duration: longer recordings are cropped visually and any time after the recording ends is silent. Loading or decoding failures show an explicit error and Retry rather than an empty waveform.
+
+Select a caption cue and adjust its two timing handles against the waveform. Dragging previews the change; releasing saves one undoable edit. Boundaries cannot cross another cue or leave the scene, and the untouched boundary, caption text, recording, and scene length are preserved. **Play selected cue** auditions that part of the original recording. Opening the waveform pauses the main video preview; closing it stops the audition.
+
+Timing edits use the existing saved caption cues, so they survive reload, editable drafts, project imports, and MP4/SRT/VTT export. Exact numeric timing fields remain available in the caption editor. Outdated recordings must be regenerated first; invalid caption text or timing must be corrected before using the waveform handles. This is a manual timing aid, not automatic audio alignment.
 
 ### Audio mixing
 

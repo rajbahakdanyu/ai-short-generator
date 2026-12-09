@@ -1,7 +1,9 @@
 import {Button, NumberInput, TextInput} from '@mantine/core';
-import {ChevronDown} from 'lucide-react';
+import {AudioLines, ChevronDown} from 'lucide-react';
+import {useMemo, useState} from 'react';
 import {captionIssue, FPS, maxCaptions} from '../../src/project.ts';
 import {captionsFor, type DraftScene, framesFor} from '../model.ts';
+import {CaptionWaveform} from './caption-waveform.tsx';
 
 type Cue = ReturnType<typeof captionsFor>[number];
 
@@ -34,12 +36,15 @@ export function CaptionEditor({
   scene,
   patch,
   setError,
+  pausePreview,
 }: {
   scene: DraftScene;
   patch: (patch: Partial<DraftScene>) => void;
   setError: (message: string) => void;
+  pausePreview: () => void;
 }) {
-  const cues = captionsFor(scene);
+  const cues = useMemo(() => captionsFor(scene), [scene]);
+  const [waveform, setWaveform] = useState(false);
   const seconds = framesFor(scene) / FPS;
   const editable = !!scene.voice && !scene.voiceOutdated;
   const setCaptions = (captions: Cue[]) => patch({captions});
@@ -53,6 +58,30 @@ export function CaptionEditor({
         </span>
       </summary>
       {!editable && <p>Generate narration before editing caption timing.</p>}
+      {editable && (
+        <Button
+          mt="sm"
+          size="compact-xs"
+          variant="default"
+          leftSection={<AudioLines size={14} />}
+          onClick={() => {
+            pausePreview();
+            setWaveform(true);
+          }}
+        >
+          Waveform timeline
+        </Button>
+      )}
+      {waveform && editable && scene.voice && (
+        <CaptionWaveform
+          asset={scene.voice}
+          narration={scene.narration}
+          cues={cues}
+          frames={framesFor(scene)}
+          change={(index, cue) => setCaptions(replaceCue(cues, index, cue))}
+          close={() => setWaveform(false)}
+        />
+      )}
       {editable &&
         cues.map((cue, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: Caption slots stay in order, and their text and timing are editable.

@@ -1,6 +1,7 @@
 import {Alert} from '@mantine/core';
 import {useLocalStorage} from '@mantine/hooks';
-import {lazy, Suspense, useState} from 'react';
+import type {PlayerRef} from '@remotion/player';
+import {lazy, Suspense, useRef, useState} from 'react';
 import {errorMessage} from '../src/errors.ts';
 import {defaultKokoroVoice, kokoroVoices} from '../src/kokoro-voices.ts';
 import {maxScenes} from '../src/project.ts';
@@ -48,6 +49,7 @@ export function Studio() {
   const [error, setError] = useState('');
   const [voiceScene, setVoiceScene] = useState<string>();
   const [mixing, setMixing] = useState(false);
+  const player = useRef<PlayerRef>(null);
   const [dialog, setDialog] = useState<StudioDialog>();
   const [paidSelection, setPaidSelection] = useState<PaidSelection>({});
   const [resumeId, setResumeId] = useState<string>();
@@ -262,6 +264,7 @@ export function Studio() {
               audioMix={draft.audioMix}
               generationBusy={generationBusy}
               onMixing={setMixing}
+              player={player}
             />
             <SceneTimeline scenes={draft.scenes} selectedId={scene.id} select={setSelectedId} />
           </section>
@@ -277,6 +280,7 @@ export function Studio() {
             voiceLoading={voiceScene === scene.id}
             generateVoice={generateVoice}
             setError={setError}
+            pausePreview={() => player.current?.pause()}
           />
         </div>
       </main>

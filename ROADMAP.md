@@ -109,7 +109,29 @@ WhisperX with a local English alignment model is the proposed option; no new
 alignment dependencies or model downloads have been installed. Karaoke remains
 dependent on that work.
 
-**Next:** #10 waveform timeline, within Phase 1.
+## Waveform timeline
+
+**Completed: #10, recording inspection and caption timing edits.**
+
+Decodes the selected scene's original recording locally in the browser, without
+new dependencies. The waveform follows the scene boundary, trimming longer audio
+or padding with silence. Timing handles support 0.01-second keyboard adjustments,
+stay within neighbouring cues, preserve untouched data, and commit one undoable
+change per gesture. Opening the editor pauses the main preview; closing it stops
+cue audition.
+
+Verification includes 28 focused tests, lint/type checks, and a production build.
+Browser checks cover errors/retry, cancellation and stale decoding after a source
+replacement, Undo/Redo, keyboard and drag editing, audition cleanup, empty cues,
+outdated recordings, 320px layouts with long text, and reuse of an existing audio
+mix. Timing survives reload, editable drafts, and prepared-project round trips.
+Actual MP4 frames before, during, and after edited cues agree with the saved
+timings, which are also preserved in exported SRT/VTT.
+
+**This implementation pass stops here, before Phase 2.** Phase 1's automatic
+alignment and dependent karaoke remain deferred pending engine/model approval;
+they are not considered complete.
+
 Other entries below remain planned, not implemented.
 
 ## Delivery rules

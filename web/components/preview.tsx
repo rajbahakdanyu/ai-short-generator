@@ -1,7 +1,7 @@
 import {ActionIcon, Alert, Button, Group, SegmentedControl, Text} from '@mantine/core';
 import {Player, type PlayerRef} from '@remotion/player';
 import {Captions, Film} from 'lucide-react';
-import {memo, useEffect, useRef, useState} from 'react';
+import {memo, type RefObject, useEffect, useRef, useState} from 'react';
 import type {AudioMix} from '../../src/audio-mix.ts';
 import type {CaptionStyle} from '../../src/caption-style.ts';
 import {shortHeight, shortWidth} from '../../src/composition.tsx';
@@ -50,6 +50,7 @@ export function Preview({
   audioMix,
   generationBusy,
   onMixing,
+  player,
 }: {
   scenes: DraftScene[];
   selectedIndex: number;
@@ -60,12 +61,12 @@ export function Preview({
   audioMix?: AudioMix;
   generationBusy: boolean;
   onMixing: (busy: boolean) => void;
+  player: RefObject<PlayerRef | null>;
 }) {
   const [scope, setScope] = useState<'full' | 'scene'>('full');
   const [captions, setCaptions] = useState(true);
   const [guides, setGuides] = useState(false);
   const [safeArea, setSafeArea] = useState(suggestedSafeArea);
-  const player = useRef<PlayerRef>(null);
   const [urls, setUrls] = useState<Map<Blob, string>>(new Map());
   const objectUrls = useRef<Map<Blob, string>>(new Map());
   useEffect(
@@ -158,7 +159,7 @@ export function Preview({
   useEffect(() => {
     player.current?.pause();
     player.current?.seekTo(start);
-  }, [start, playerKey]);
+  }, [start, playerKey, player]);
   return (
     <div className="monitor">
       <div className="monitor-head">
