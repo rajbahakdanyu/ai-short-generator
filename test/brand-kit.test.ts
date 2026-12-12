@@ -161,6 +161,7 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
     await writeJson(join(directory, 'project.json'), {
       ...project,
       aspectRatio: 'square',
+      exportQuality: {preset: 'high'},
       branding: undefined,
     });
     const squareVideo = await renderShort(directory);
@@ -176,6 +177,7 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
       squareVideo,
     ]);
     assert.equal(dimensions.trim(), '1080x1080');
+    assert.match((await readFile(squareVideo)).toString('latin1'), /\bcrf=14\.0\b/);
 
     await run('ffmpeg', [
       '-v',
@@ -257,6 +259,7 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
       if (aspectRatio === 'portrait') {
         const fadeStart = await framePixels(video, 3, join(directory, 'fade-start.rgb'));
         const fadeEnd = await framePixels(video, 3.5, join(directory, 'fade-end.rgb'));
+        assert.ok(meanPixelValue(fadeStart) < 3, 'fade did not start from black');
         assert.ok(
           meanPixelValue(fadeStart) < meanPixelValue(fadeEnd),
           'fade did not reveal the incoming scene',

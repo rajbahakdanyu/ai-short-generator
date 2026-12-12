@@ -20,7 +20,7 @@ import {type CameraMotion, FPS, maxSceneFrames} from '../../src/project.ts';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
 import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
-import {newRecording} from '../scene-state.ts';
+import {newRecording, newVisual} from '../scene-state.ts';
 import {CaptionEditor} from './caption-editor.tsx';
 import {Thumbnail} from './preview.tsx';
 
@@ -139,16 +139,7 @@ function VisualField({
       return;
     }
     setError('');
-    patch({
-      media: {name: file.name, kind: video ? 'video' : 'image', source: file},
-      videoStart: undefined,
-      videoEnd: undefined,
-      videoSpeed: undefined,
-      videoPlayback: undefined,
-      focalX: undefined,
-      focalY: undefined,
-      motion: undefined,
-    });
+    patch(newVisual({name: file.name, kind: video ? 'video' : 'image', source: file}));
   }
 
   return (

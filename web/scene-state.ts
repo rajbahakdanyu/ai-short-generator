@@ -29,6 +29,19 @@ export function newRecording(voice: Asset, seconds: number): Partial<DraftScene>
   return {voice, seconds, frames: undefined, captions: undefined, voiceOutdated: false};
 }
 
+export function newVisual(media: Asset): Partial<DraftScene> {
+  return {
+    media,
+    videoStart: undefined,
+    videoEnd: undefined,
+    videoSpeed: undefined,
+    videoPlayback: undefined,
+    focalX: undefined,
+    focalY: undefined,
+    motion: undefined,
+  };
+}
+
 export function exportSceneTiming(scene: DraftScene) {
   if (scene.voiceOutdated) return {};
   return {frames: scene.frames, captions: scene.voice ? scene.captions : undefined};

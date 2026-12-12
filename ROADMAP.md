@@ -5,7 +5,7 @@ to implement them all in one change. Numbers below match the original idea list.
 Deliver independently useful milestones and keep the existing local-first
 workflow working throughout.
 
-**Current delivery scope: Phase 3 is in progress.** Later phases remain planned.
+**Current delivery scope: Phase 3 is complete.** Later phases remain planned.
 
 ## First milestone: subtitle delivery
 
@@ -130,7 +130,7 @@ timings, which are also preserved in exported SRT/VTT.
 Phase 1's automatic alignment and dependent karaoke remain deferred pending
 engine/model approval; they are not considered complete.
 
-Other entries below remain planned, not implemented.
+Later milestone status is recorded under each phase.
 
 ## Delivery rules
 
@@ -290,6 +290,13 @@ automatic movement, disable motion, or save custom start/end pan and zoom with
 an intensity setting. The same frame-based transform drives preview and export,
 and validated settings survive project/storyboard imports and export requests.
 Rendered tests cover custom and no-motion behavior at all three output ratios.
+
+**Completed: #9, transitions.** Cuts are the default. Fades start from black,
+and crossfades blend over the previous scene's final visual frame. The first
+scene has no outgoing frame and fades from black instead. Both effects run inside
+the incoming scene; they do not overlap scene audio, shorten the project, or
+shift subtitles. Single-scene preview uses the same visual without adding the
+previous scene to its seekable timeline. One-frame transitions behave as cuts.
 
 **Completed: #24, export quality presets.** Compact, Standard, High quality,
 and Custom expose output dimensions and H.264 CRF. Settings survive project

@@ -16,6 +16,7 @@ import {
   exportSceneTiming,
   exportStoryboard,
   newRecording,
+  newVisual,
   patchSceneWithInvalidation,
   withPronunciations,
 } from '../web/scene-state.ts';
@@ -77,6 +78,32 @@ test('video trim and playback settings persist and reject invalid ranges', () =>
     {...scene, videoStart: 0.5},
   ])
     assert.equal(projectSchema.safeParse({title: 'Demo', scenes: [invalid]}).success, false);
+});
+
+test('replacing a visual drops old clip settings but keeps narration and the scene transition', () => {
+  const replacement = {kind: 'video' as const, name: 'shorter.mp4', source: new Blob(['video'])};
+  const original = {
+    ...scene,
+    id: 'scene-id',
+    voice: {kind: 'audio' as const, name: 'narration.wav', source: new Blob(['voice'])},
+    videoStart: 2,
+    videoEnd: 5,
+    focalX: 20,
+    motion: {mode: 'none' as const},
+    transition: {type: 'fade' as const, durationFrames: 15},
+  };
+  const updated = patchSceneWithInvalidation(
+    {...original, captions: [...original.captions]},
+    newVisual(replacement),
+  );
+  const [exported] = exportStoryboard({title: 'Replacement', scenes: [updated]}).scenes;
+  assert.equal(updated.media, replacement);
+  assert.equal(updated.voice, original.voice);
+  assert.deepEqual(exported.captions, original.captions);
+  assert.deepEqual(exported.transition, original.transition);
+  for (const setting of [exported.videoStart, exported.videoEnd, exported.focalX, exported.motion]) {
+    assert.equal(setting, undefined);
+  }
 });
 
 test('brand settings validate, persist, export without local paths, and apply without changing scenes', () => {

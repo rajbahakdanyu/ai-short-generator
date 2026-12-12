@@ -42,7 +42,13 @@ import {
   secondsFor,
 } from './model.ts';
 import {clearSceneVersions} from './scene-history.ts';
-import {applyBrandKit, exportIssue, newRecording, patchSceneWithInvalidation} from './scene-state.ts';
+import {
+  applyBrandKit,
+  exportIssue,
+  newRecording,
+  newVisual,
+  patchSceneWithInvalidation,
+} from './scene-state.ts';
 
 const PaidDialog = lazy(async () => ({default: (await import('./dialogs/paid-dialog.tsx')).PaidDialog}));
 const BrandKitDialog = lazy(async () => ({
@@ -219,7 +225,7 @@ export function Studio() {
           item.id === original.id &&
           item.media === original.media &&
           item.imagePrompt === original.imagePrompt
-            ? {...item, media: replacement}
+            ? {...item, ...newVisual(replacement)}
             : item,
         ),
       }));
