@@ -207,8 +207,9 @@ untouched.
 **Completed: #27, scene version history.** Explicit snapshots retain complete
 scene metadata and self-contained media, with a five-version per-scene limit,
 comparison, restore, and deletion. Deleting a scene clears its history. Restore
-is one undoable draft edit, and browser validation confirms saved media remains
-available after its source changes.
+is one undoable draft edit and preserves voice invalidation when a pronunciation
+change made the current recording stale. Browser validation confirms saved media
+remains available after its source changes.
 
 **Completed: #30, granular local recovery.** Studio persists the reviewed board
 before direct media preparation, checkpoints each completed visual and narration
@@ -225,6 +226,12 @@ or explicitly clear only the reusable cache; the clear action shares Studio's
 generation lock. Tests cover cache integrity, replacement, cleanup boundaries,
 API authorization, and lock behavior.
 The Snyk scan could not run because its tool and CLI are unavailable.
+
+**Recovery hardening:** Replacing a visual also clears clip edits that may not
+fit the new media. Completed job state becomes visible only after its final
+status is saved, while the shared generation slot remains held; this avoids
+reporting completion while a competing request can still receive a transient
+busy response.
 
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

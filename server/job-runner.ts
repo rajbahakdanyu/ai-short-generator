@@ -4,7 +4,7 @@ import {type Job, saveJob} from './jobs.ts';
 export type JobTask = (signal: AbortSignal) => Promise<void>;
 export type PendingJob = {id: string; job: Job; task: JobTask};
 
-export function createJobRunner() {
+export function createJobRunner(persist: typeof saveJob = saveJob) {
   let active: {id: string; job: Job; controller: AbortController} | undefined;
   let busy = false;
 
@@ -39,26 +39,29 @@ export function createJobRunner() {
     start({id, job, task}: PendingJob) {
       const controller = new AbortController();
       active = {id, job, controller};
-      void task(controller.signal)
-        .then(() => {
+      void (async () => {
+        let finalJob: Job;
+        try {
+          await task(controller.signal);
           controller.signal.throwIfAborted();
-          job.phase = 'Complete';
-          job.progress = 1;
-        })
-        .catch((error: unknown) => {
+          finalJob = {...job, phase: 'Complete', progress: 1};
+        } catch (error: unknown) {
           const aborted = controller.signal.aborted;
-          job.phase = aborted ? 'Cancelled' : 'Failed';
-          job.error = aborted ? stoppedMessage(job) : errorMessage(error);
-        })
-        .finally(async () => {
-          try {
-            await saveJob(id, job);
-          } finally {
-            active = undefined;
-            busy = false;
-          }
-        })
-        .catch((error) => console.error('Could not save Studio job status', error));
+          finalJob = {
+            ...job,
+            phase: aborted ? 'Cancelled' : 'Failed',
+            error: aborted ? stoppedMessage(job) : errorMessage(error),
+          };
+        }
+
+        try {
+          await persist(id, finalJob);
+          Object.assign(job, finalJob);
+        } finally {
+          active = undefined;
+          busy = false;
+        }
+      })().catch((error) => console.error('Could not save Studio job status', error));
       return id;
     },
   };
