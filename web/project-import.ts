@@ -52,7 +52,16 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
         kokoroVoice: scene.kokoroVoice,
         targetSeconds: scene.targetSeconds,
         speechSeconds: scene.speechSeconds,
-        media: await loadVisual(scene, load),
+        media: await loadVisual(scene, load).then((media) =>
+          media
+            ? {
+                ...media,
+                attribution: scene.mediaAttribution,
+                license: scene.mediaLicense,
+                tags: scene.mediaTags,
+              }
+            : undefined,
+        ),
         voice: scene.audio ? await load(scene.audio, 'audio') : undefined,
         seconds: scene.frames ? scene.frames / FPS : undefined,
         frames: scene.frames,
@@ -128,7 +137,14 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
           kokoroVoice: scene.kokoroVoice,
           targetSeconds: scene.targetSeconds,
           speechSeconds: scene.speechSeconds,
-          media,
+          media: media
+            ? {
+                ...media,
+                attribution: scene.mediaAttribution,
+                license: scene.mediaLicense,
+                tags: scene.mediaTags,
+              }
+            : undefined,
           voice,
           frames: scene.frames,
           seconds: scene.frames / FPS,

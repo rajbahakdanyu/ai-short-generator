@@ -10,7 +10,14 @@ import type {AspectRatio} from '../src/scene-layout.ts';
 import type {StoryTemplate} from '../src/story-templates.ts';
 import {FPS, narrationCaptions} from '../src/timing.ts';
 
-export type Asset = {name: string; kind: 'image' | 'video' | 'audio'; source: string | Blob};
+export type Asset = {
+  name: string;
+  kind: 'image' | 'video' | 'audio';
+  source: string | Blob;
+  tags?: string[];
+  attribution?: string;
+  license?: string;
+};
 export type DraftBranding = Omit<ProjectBranding, 'logo'> & {logo?: Asset};
 export type DraftScene = {
   id: string;

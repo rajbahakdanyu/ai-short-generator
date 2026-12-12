@@ -391,6 +391,13 @@ they compare results. Choosing a candidate applies only that image; closing the
 comparison keeps the original and releases unselected object URLs. Clip
 regeneration remains a single request.
 
+**Completed: #20, reusable media library.** The browser-local library stores
+independent copies of scene images and MP4 clips with searchable name, tag,
+attribution, and licence metadata. Reusing an item copies it into the project;
+deleting a library entry does not remove a project's copy. Project and editable
+draft exports preserve the media and its rights notes. Library contents are not
+uploaded or automatically transferred to another browser.
+
 | Idea | Work                        | Completion criteria                                                                                                                               |
 | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                  |
@@ -401,7 +408,7 @@ regeneration remains a single request.
 | #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                            |
 | #18  | Reference images            | Gemini image models accept one bounded user reference; upload, privacy, rights, and billing limits are disclosed before consent.                  |
 | #19  | Visual candidate comparison | Users approve a capped request count, see billing uncertainty, choose a candidate without losing the original, and discard unselected candidates. |
-| #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.                     |
+| #20  | Reusable media library      | Scene visuals are searchable by metadata, retain attribution/licence notes, and copy safely across project moves and library deletion.            |
 
 Source support does not imply automated fact verification. Build a review aid,
 not an unsupported truth or plagiarism score.

@@ -21,6 +21,9 @@ const encodedAsset = z.object({
   name: z.string().min(1),
   kind: z.enum(['image', 'video', 'audio']),
   data: z.string(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  attribution: z.string().trim().max(500).optional(),
+  license: z.string().trim().max(500).optional(),
 });
 const draftBranding = exportBrandingSchema.extend({logo: encodedAsset.optional()});
 const draftFile = z.object({
@@ -89,7 +92,14 @@ export async function downloadDraft(draft: Draft) {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob);
     });
-    return {name: asset.name, kind: asset.kind, data};
+    return {
+      name: asset.name,
+      kind: asset.kind,
+      tags: asset.tags,
+      attribution: asset.attribution,
+      license: asset.license,
+      data,
+    };
   }
   const {music, scenes, branding, ...metadata} = draft;
   const items = [];
@@ -140,7 +150,7 @@ export async function openDraftFile(file: File): Promise<Draft> {
     if (!kinds.includes(kind) || !/^data:[\w/+.-]*;base64,/.test(data))
       throw new Error(`Invalid saved media for ${name}.`);
     const source = await (await fetch(data)).blob();
-    return {name, kind, source};
+    return {name, kind, tags: asset.tags, attribution: asset.attribution, license: asset.license, source};
   }
   const items = [];
   const ids = new Set<string>();

@@ -24,6 +24,7 @@ import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
 import {applySelectedRewrite, durationBudgetStatus, newRecording, newVisual} from '../scene-state.ts';
 import {CaptionEditor} from './caption-editor.tsx';
+import {MediaLibraryDialog} from './media-library-dialog.tsx';
 import {Thumbnail} from './preview.tsx';
 
 const voiceOptions = Object.entries(kokoroVoices).map(([value, label]) => ({value, label}));
@@ -110,6 +111,7 @@ function VisualField({
 }) {
   const [dragging, setDragging] = useState(false);
   const [dialog, setDialog] = useState(false);
+  const [mediaLibraryOpen, setMediaLibraryOpen] = useState(false);
   const [videoKey, setVideoKey] = useState('');
   const [consent, setConsent] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -201,27 +203,38 @@ function VisualField({
         <span>
           <Film size={15} /> Visual
         </span>
-        {scene.media && (
-          <div>
-            <Button size="compact-xs" variant="subtle" color="gray" onClick={() => picker.current?.click()}>
-              Replace
-            </Button>{' '}
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              color="gray"
-              disabled={busy || !scene.imagePrompt?.trim()}
-              onClick={() => {
-                setConsent(false);
-                setReferenceImage(undefined);
-                setCandidateSet(undefined);
-                setDialog(true);
-              }}
-            >
-              Regenerate
-            </Button>
-          </div>
-        )}
+        <div>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            color="gray"
+            disabled={busy}
+            onClick={() => setMediaLibraryOpen(true)}
+          >
+            Media library
+          </Button>
+          {scene.media && (
+            <>
+              <Button size="compact-xs" variant="subtle" color="gray" onClick={() => picker.current?.click()}>
+                Replace
+              </Button>{' '}
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                disabled={busy || !scene.imagePrompt?.trim()}
+                onClick={() => {
+                  setConsent(false);
+                  setReferenceImage(undefined);
+                  setCandidateSet(undefined);
+                  setDialog(true);
+                }}
+              >
+                Regenerate
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       <button
         className={`upload-target ${dragging ? 'dragging' : ''}`}
@@ -700,6 +713,12 @@ function VisualField({
           </form>
         ) : null}
       </Modal>
+      <MediaLibraryDialog
+        opened={mediaLibraryOpen}
+        close={() => setMediaLibraryOpen(false)}
+        current={scene.media}
+        applyAsset={(asset) => patch(newVisual(asset))}
+      />
     </div>
   );
 }

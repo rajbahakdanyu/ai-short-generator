@@ -49,6 +49,9 @@ export const sceneMetadata = z.object({
   artDirectionOverride: artDirectionOverrideSchema.optional(),
   sources: z.string().max(4000).optional(),
   sourceVerified: z.boolean().optional(),
+  mediaAttribution: z.string().trim().max(500).optional(),
+  mediaLicense: z.string().trim().max(500).optional(),
+  mediaTags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   targetSeconds: z.number().min(0.1).max(120).optional(),
   speechSeconds: z.number().positive().max(120).optional(),
 });

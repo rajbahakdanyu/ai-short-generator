@@ -11,6 +11,7 @@ import {paidProviders} from '../src/providers/config.ts';
 import {readProviderBytes} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
 import {openDraftFile} from '../web/draft-file.ts';
+import {type MediaLibraryEntry, mediaLibraryAsset, searchMediaLibrary} from '../web/media-library.ts';
 import {importFolder} from '../web/project-import.ts';
 import {
   applyBrandKit,
@@ -89,6 +90,87 @@ test('source material and claim review status survive project, storyboard, and f
   const imported = await importFolder(files);
   assert.equal(imported.sourceMaterial, sourceMaterial);
   assert.equal(imported.scenes[0].sourceVerified, false);
+});
+
+test('media credits survive project and storyboard round-trips', async () => {
+  const credits = {
+    mediaAttribution: 'A. Artist',
+    mediaLicense: 'CC BY 4.0',
+    mediaTags: ['space', 'nebula'],
+  };
+  const project = projectSchema.parse({title: 'Credited short', scenes: [{...scene, ...credits}]});
+  assert.deepEqual(
+    {
+      attribution: project.scenes[0].mediaAttribution,
+      license: project.scenes[0].mediaLicense,
+      tags: project.scenes[0].mediaTags,
+    },
+    {attribution: credits.mediaAttribution, license: credits.mediaLicense, tags: credits.mediaTags},
+  );
+  const exported = exportStoryboard({
+    title: 'Credited short',
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Opening',
+        narration: 'A sourced fact.',
+        media: {
+          name: 'nebula.jpg',
+          kind: 'image',
+          source: new Blob(['image']),
+          tags: credits.mediaTags,
+          attribution: credits.mediaAttribution,
+          license: credits.mediaLicense,
+        },
+      },
+    ],
+  });
+  assert.equal(exported.scenes[0].mediaAttribution, credits.mediaAttribution);
+  assert.equal(exported.scenes[0].mediaLicense, credits.mediaLicense);
+  assert.deepEqual(exported.scenes[0].mediaTags, credits.mediaTags);
+  const storyboard = storyboardSchema.parse({
+    title: 'Credited short',
+    scenes: [{...scene, ...credits, audio: undefined, frames: undefined, captions: undefined}],
+  });
+  assert.deepEqual(storyboard.scenes[0].mediaTags, credits.mediaTags);
+
+  const files = [
+    new File([JSON.stringify(project)], 'project.json'),
+    new File(['image'], 'scene-1.jpg'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.equal(imported.scenes[0].media?.attribution, credits.mediaAttribution);
+  assert.equal(imported.scenes[0].media?.license, credits.mediaLicense);
+  assert.deepEqual(imported.scenes[0].media?.tags, credits.mediaTags);
+});
+
+test('media library search covers rights metadata and reused assets are independent copies', async () => {
+  const blob = new Blob(['image bytes'], {type: 'image/jpeg'});
+  const entry: MediaLibraryEntry = {
+    id: '123e4567-e89b-42d3-a456-426614174000',
+    savedAt: 1,
+    name: 'Nebula',
+    kind: 'image',
+    blob,
+    tags: ['space', 'deep field'],
+    attribution: 'A. Artist',
+    license: 'CC BY 4.0',
+  };
+  assert.equal(searchMediaLibrary([entry], 'deep').length, 1);
+  assert.equal(searchMediaLibrary([entry], 'artist').length, 1);
+  assert.equal(searchMediaLibrary([entry], 'cc by').length, 1);
+  assert.equal(searchMediaLibrary([entry], 'unrelated').length, 0);
+
+  const reused = mediaLibraryAsset(entry);
+  assert.notEqual(reused.source, blob);
+  assert.ok(reused.source instanceof Blob);
+  assert.deepEqual(await reused.source.arrayBuffer(), await blob.arrayBuffer());
+  assert.deepEqual(reused.tags, entry.tags);
+  assert.equal(reused.attribution, entry.attribution);
+  assert.equal(reused.license, entry.license);
 });
 
 test('video trim and playback settings persist and reject invalid ranges', () => {
@@ -560,6 +642,14 @@ test('opening an editable draft preserves shared and per-scene generation metada
               speechSeconds: 9,
               sources: 'Claim checked against the passage.',
               sourceVerified: false,
+              media: {
+                name: 'nebula.jpg',
+                kind: 'image',
+                data: 'data:image/jpeg;base64,aW1hZ2U=',
+                tags: ['space'],
+                attribution: 'A. Artist',
+                license: 'CC BY 4.0',
+              },
             },
           ],
         }),
@@ -574,6 +664,9 @@ test('opening an editable draft preserves shared and per-scene generation metada
   assert.equal(draft.scenes[0].speechSeconds, 9);
   assert.equal(draft.scenes[0].sources, 'Claim checked against the passage.');
   assert.equal(draft.scenes[0].sourceVerified, false);
+  assert.equal(draft.scenes[0].media?.attribution, 'A. Artist');
+  assert.equal(draft.scenes[0].media?.license, 'CC BY 4.0');
+  assert.deepEqual(draft.scenes[0].media?.tags, ['space']);
 });
 
 test('selected narration rewrites preserve surrounding text and reject stale edits', () => {

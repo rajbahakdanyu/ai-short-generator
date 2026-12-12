@@ -153,6 +153,32 @@
   display: grid;
   gap: 8px;
 }
+.media-library-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.media-library-entry {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.media-library-detail {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.media-library-detail > :where(span) {
+  color: var(--muted);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
 .narration-actions {
   margin-top: 8px;
   display: flex;
