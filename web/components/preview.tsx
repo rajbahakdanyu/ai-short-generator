@@ -184,6 +184,7 @@ export function Preview({
       focalX: scene.focalX,
       focalY: scene.focalY,
       motion: scene.motion,
+      transition: scene.transition,
       audio: mixingEnabled || scene.voiceOutdated ? undefined : urlFor(scene.voice),
       image: scene.media?.kind === 'image' ? urlFor(scene.media) : undefined,
       video: scene.media?.kind === 'video' ? urlFor(scene.media) : undefined,

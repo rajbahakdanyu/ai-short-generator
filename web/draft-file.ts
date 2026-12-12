@@ -9,6 +9,7 @@ import {
   maxScenes,
   projectVersion,
   sceneFrames,
+  sceneTransitionSchema,
 } from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
 import {aspectRatioSchema, defaultAspectRatio} from '../src/scene-layout.ts';
@@ -48,6 +49,7 @@ const draftFile = z.object({
         focalX: z.number().min(0).max(100).optional(),
         focalY: z.number().min(0).max(100).optional(),
         motion: cameraMotionSchema.optional(),
+        transition: sceneTransitionSchema.optional(),
         seconds: z.number().positive().max(120).optional(),
         frames: sceneFrames.optional(),
         captions: z

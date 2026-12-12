@@ -335,6 +335,42 @@ test('camera motion persists per scene and validates custom and no-motion settin
   assert.deepEqual(imported.scenes[0].motion, motion);
 });
 
+test('scene transitions persist and validate their visual transition duration', async () => {
+  const transition = {type: 'crossfade' as const, durationFrames: 15};
+  const project = projectSchema.parse({title: 'Transitions', scenes: [{...scene, transition}]});
+  assert.deepEqual(project.scenes[0].transition, transition);
+  assert.equal(
+    projectSchema.safeParse({
+      title: 'Transitions',
+      scenes: [{...scene, transition: {type: 'fade', durationFrames: 121}}],
+    }).success,
+    false,
+  );
+
+  const exported = exportStoryboard({
+    title: 'Transitions',
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Opening',
+        narration: 'Transition test.',
+        media: {kind: 'image', name: 'scene.jpg', source: new Blob(['image'])},
+        transition,
+      },
+    ],
+  });
+  assert.deepEqual(exported.scenes[0].transition, transition);
+  const files = [
+    new File([JSON.stringify({title: 'Transitions', scenes: [{...scene, transition}]})], 'project.json'),
+    new File(['image'], 'scene-1.jpg'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.deepEqual(imported.scenes[0].transition, transition);
+});
+
 test('legacy prepared-project and storyboard fixtures remain importable', async () => {
   const project = JSON.parse(
     await readFile(new URL('./fixtures/unversioned-project.json', import.meta.url), 'utf8'),

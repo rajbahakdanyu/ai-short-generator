@@ -37,6 +37,10 @@ async function frameHash(path: string, seconds: number, output: string, crop = '
     .digest('hex');
 }
 
+function meanPixelValue(pixels: Buffer) {
+  return pixels.reduce((sum, value) => sum + value, 0) / pixels.length;
+}
+
 test('brand cards, canvas ratios, and focal points render correctly', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'brand-kit-test-'));
   const assets = join(directory, 'assets');
@@ -190,7 +194,22 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
       join(assets, 'scene-1.jpg'),
     ]);
     await copyFile(join(assets, 'scene-1.jpg'), join(assets, 'scene-2.jpg'));
-    await copyFile(join(assets, 'scene-1.jpg'), join(assets, 'scene-3.jpg'));
+    await run('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=green:s=640x240',
+      '-vf',
+      'drawbox=x=0:y=0:w=280:h=240:color=red:t=fill,drawbox=x=360:y=0:w=280:h=240:color=blue:t=fill',
+      '-frames:v',
+      '1',
+      '-update',
+      '1',
+      join(assets, 'scene-3.jpg'),
+    ]);
     await copyFile(join(assets, 'scene-1.wav'), join(assets, 'scene-2.wav'));
     await copyFile(join(assets, 'scene-1.wav'), join(assets, 'scene-3.wav'));
     for (const aspectRatio of ['portrait', 'square', 'landscape'] as const) {
@@ -211,6 +230,7 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
             audio: 'scene-2.wav',
             focalX: 100,
             motion: {mode: 'none'},
+            transition: {type: 'fade', durationFrames: 15},
           },
           {
             ...project.scenes[0],
@@ -222,10 +242,34 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
               end: {x: 10, y: -5, zoom: 1.5},
               intensity: 0.8,
             },
+            transition: {type: 'crossfade', durationFrames: 15},
           },
         ],
       });
       const video = await renderShort(directory);
+      if (aspectRatio === 'portrait') {
+        const fadeStart = await framePixels(video, 3, join(directory, 'fade-start.rgb'));
+        const fadeEnd = await framePixels(video, 3.5, join(directory, 'fade-end.rgb'));
+        assert.ok(
+          meanPixelValue(fadeStart) < meanPixelValue(fadeEnd),
+          'fade did not reveal the incoming scene',
+        );
+        const crossfadeStart = await framePixels(video, 6, join(directory, 'crossfade-start.rgb'));
+        const crossfadeMiddle = await framePixels(video, 6.25, join(directory, 'crossfade-middle.rgb'));
+        const crossfadeEnd = await framePixels(video, 6.5, join(directory, 'crossfade-end.rgb'));
+        assert.notDeepEqual(crossfadeStart, crossfadeMiddle, 'crossfade did not reveal the incoming scene');
+        assert.notDeepEqual(crossfadeMiddle, crossfadeEnd, 'crossfade did not finish on the incoming scene');
+        const {stdout: duration} = await run('ffprobe', [
+          '-v',
+          'error',
+          '-show_entries',
+          'format=duration',
+          '-of',
+          'default=noprint_wrappers=1:nokey=1',
+          video,
+        ]);
+        assert.ok(Math.abs(Number(duration) - 9) < 0.05, 'transitions changed the project duration');
+      }
       const noMotionStart = await framePixels(video, 0.5, join(directory, `${aspectRatio}-still-start.rgb`));
       const noMotionEnd = await framePixels(video, 2.5, join(directory, `${aspectRatio}-still-end.rgb`));
       let difference = 0;

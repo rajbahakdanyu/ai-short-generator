@@ -317,11 +317,12 @@ export function Short({
   captionStyle,
 }: PlaybackProps) {
   const {durationInFrames} = useVideoConfig();
+  const frame = useCurrentFrame();
   const [musicError, setMusicError] = useState<Error>();
   if (musicError) throw musicError;
   const timeline = sceneTimeline(scenes);
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{backgroundColor: '#0b0d15'}}>
       {mixedAudio && (
         <Audio
           src={preview ? mixedAudio : staticFile(mixedAudio)}
@@ -345,24 +346,62 @@ export function Short({
         />
       )}
       {timeline.map(({scene, index, startFrame}) => {
+        const transition = scene.transition;
+        const durationFrames =
+          transition?.type === 'fade' || transition?.type === 'crossfade'
+            ? Math.min(transition.durationFrames, scene.frames)
+            : 0;
+        const transitionFrame = Math.max(0, Math.min(durationFrames - 1, frame - startFrame));
+        const opacity =
+          durationFrames > 0
+            ? interpolate(transitionFrame, [0, Math.max(1, durationFrames - 1)], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              })
+            : 1;
+        const slide = (
+          <Slide
+            scene={scene}
+            index={index + firstIndex}
+            firstScene={index + firstIndex === 0}
+            lastScene={index + firstIndex === sceneCount - 1}
+            title={title}
+            branding={branding}
+            preview={preview}
+            showCaptions={showCaptions}
+            captionStyle={captionStyle}
+            muteAudio={!!mixedAudio}
+          />
+        );
         return (
           <Sequence
             key={`${startFrame}-${scene.audio ?? 'silent'}`}
             from={startFrame}
             durationInFrames={scene.frames}
           >
-            <Slide
-              scene={scene}
-              index={index + firstIndex}
-              firstScene={index + firstIndex === 0}
-              lastScene={index + firstIndex === sceneCount - 1}
-              title={title}
-              branding={branding}
-              preview={preview}
-              showCaptions={showCaptions}
-              captionStyle={captionStyle}
-              muteAudio={!!mixedAudio}
-            />
+            {transition?.type === 'crossfade' && index > 0 && transitionFrame < durationFrames ? (
+              <AbsoluteFill>
+                <Freeze frame={timeline[index - 1].scene.frames - 1} active>
+                  <Slide
+                    scene={timeline[index - 1].scene}
+                    index={index - 1 + firstIndex}
+                    firstScene={index - 1 + firstIndex === 0}
+                    lastScene={index - 1 + firstIndex === sceneCount - 1}
+                    title={title}
+                    branding={branding}
+                    preview={preview}
+                    showCaptions={false}
+                    captionStyle={captionStyle}
+                    muteAudio
+                  />
+                </Freeze>
+                <AbsoluteFill style={{opacity}}>{slide}</AbsoluteFill>
+              </AbsoluteFill>
+            ) : transition?.type === 'fade' || (transition?.type === 'crossfade' && index === 0) ? (
+              <AbsoluteFill style={{opacity}}>{slide}</AbsoluteFill>
+            ) : (
+              slide
+            )}
           </Sequence>
         );
       })}

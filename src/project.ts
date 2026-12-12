@@ -66,10 +66,23 @@ export const cameraMotionSchema = z.discriminatedUnion('mode', [
   }),
 ]);
 export type CameraMotion = z.infer<typeof cameraMotionSchema>;
+export const sceneTransitionSchema = z.discriminatedUnion('type', [
+  z.object({type: z.literal('cut')}),
+  z.object({
+    type: z.enum(['fade', 'crossfade']),
+    durationFrames: z
+      .number()
+      .int()
+      .positive()
+      .max(FPS * 2),
+  }),
+]);
+export type SceneTransition = z.infer<typeof sceneTransitionSchema>;
 const sceneFraming = {
   focalX: z.number().min(0).max(100).optional(),
   focalY: z.number().min(0).max(100).optional(),
   motion: cameraMotionSchema.optional(),
+  transition: sceneTransitionSchema.optional(),
 };
 
 function validateSceneFraming(

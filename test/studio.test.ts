@@ -232,6 +232,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
               end: {x: 8, y: -3, zoom: 1.4},
               intensity: 0.6,
             },
+            transition: {type: 'crossfade', durationFrames: 12},
           },
         ],
       }),
@@ -259,6 +260,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         end: {x: 8, y: -3, zoom: 1.4},
         intensity: 0.6,
       },
+      transition: {type: 'crossfade', durationFrames: 12},
     });
     assert.equal(draft.aspectRatio, 'square');
     assert.equal(draft.musicVolume, 0.25);

@@ -18,6 +18,21 @@ test('subtitle files use global scene timing, including silent scenes and fracti
   );
 });
 
+test('scene transitions do not shift subtitle timing', () => {
+  const scenes = [
+    {frames: 30, captions: [{text: 'First', start: 0, end: 0.5}], transition: {type: 'cut' as const}},
+    {
+      frames: 60,
+      captions: [{text: 'Second', start: 0, end: 0.5}],
+      transition: {type: 'crossfade' as const, durationFrames: 15},
+    },
+  ];
+  assert.equal(
+    subtitleText(scenes, 'srt'),
+    '1\n00:00:00,000 --> 00:00:00,500\nFirst\n\n2\n00:00:01,000 --> 00:00:01,500\nSecond\n\n',
+  );
+});
+
 test('subtitle text normalizes cue boundaries and escapes markup only for WebVTT', () => {
   const scenes = [
     {

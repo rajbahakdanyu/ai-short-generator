@@ -14,6 +14,7 @@ import {
   sceneCaptions,
   sceneFrames,
   sceneMetadata,
+  sceneTransitionSchema,
   videoPlaybackSchema,
 } from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
@@ -42,6 +43,7 @@ export const exportRequest = z.object({
         focalX: z.number().min(0).max(100).optional(),
         focalY: z.number().min(0).max(100).optional(),
         motion: cameraMotionSchema.optional(),
+        transition: sceneTransitionSchema.optional(),
       }),
     )
     .min(1)

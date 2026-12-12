@@ -198,6 +198,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
       focalX: scene.focalX,
       focalY: scene.focalY,
       motion: scene.motion,
+      transition: scene.transition,
       [scene.kind]: filename,
     });
     let voice: string | undefined;

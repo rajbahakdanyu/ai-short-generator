@@ -338,6 +338,50 @@ function VisualField({
           </div>
         </div>
       )}
+      <Select
+        label="Transition in"
+        description="Transitions use the incoming scene's first frames; audio, captions, and total duration stay unchanged."
+        data={[
+          {value: 'cut', label: 'Cut'},
+          {value: 'fade', label: 'Fade from black'},
+          {value: 'crossfade', label: 'Crossfade from previous scene'},
+        ]}
+        value={scene.transition?.type ?? 'cut'}
+        onChange={(value) => {
+          if (value === 'cut') patch({transition: undefined});
+          else if (value === 'fade') {
+            const durationFrames =
+              scene.transition?.type === 'fade'
+                ? scene.transition.durationFrames
+                : Math.min(Math.round(FPS / 2), framesFor(scene));
+            patch({transition: {type: 'fade', durationFrames}});
+          } else if (value === 'crossfade') {
+            const durationFrames =
+              scene.transition?.type === 'crossfade'
+                ? scene.transition.durationFrames
+                : Math.min(Math.round(FPS / 2), framesFor(scene));
+            patch({transition: {type: 'crossfade', durationFrames}});
+          }
+        }}
+      />
+      {scene.transition?.type !== undefined && scene.transition.type !== 'cut' && (
+        <div className="transition-edit">
+          <span>Duration: {(scene.transition.durationFrames / FPS).toFixed(1)} seconds</span>
+          <Slider
+            thumbLabel="Transition duration"
+            thumbValueText={(value) => `${(value / FPS).toFixed(1)} seconds`}
+            min={1}
+            max={Math.min(FPS * 2, framesFor(scene))}
+            step={1}
+            value={Math.min(scene.transition.durationFrames, framesFor(scene))}
+            onChange={(durationFrames) => {
+              const transition = scene.transition;
+              if (transition?.type === 'fade' || transition?.type === 'crossfade')
+                patch({transition: {type: transition.type, durationFrames}});
+            }}
+          />
+        </div>
+      )}
       {scene.media?.kind === 'video' &&
         (clipDuration === undefined ? (
           <p className="modal-note" role="status">

@@ -122,6 +122,14 @@
   color: var(--muted);
   font-size: 10px;
 }
+.transition-edit {
+  display: grid;
+  gap: 4px;
+}
+.transition-edit > :where(span) {
+  color: var(--muted);
+  font-size: 10px;
+}
 .narration-actions {
   margin-top: 8px;
   display: flex;
