@@ -499,6 +499,14 @@ trade-off. Suggestions are never applied automatically, all settings remain
 editable, and the UI states
 that these heuristics do not measure GPU memory or guarantee performance.
 
+**Completed: #33, quick-draft mode.** Local generation can create an explicitly
+labelled quick draft using animated diagrams and a Compact 540p render. After
+review, an explicit upgrade turns each approved diagram into an illustration,
+reuses narration and timing, and renders at Standard 1080p. The preflight names
+the additional local image-generation work and storage, and confirms that no
+paid provider requests are made. Interrupted upgrades preserve the reviewed
+storyboard and completed local stages for resume.
+
 | Idea | Work                           | Completion criteria                                                                                                                          |
 | ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                               |
@@ -508,7 +516,7 @@ that these heuristics do not measure GPU memory or guarantee performance.
 | #40  | Diagnostics wizard             | **Complete:** checks runtime and configured local-generation dependencies with actionable, read-only guidance.                               |
 | #31  | Model manager                  | **Complete:** pinned model metadata and usage, explicit licence acceptance, verified downloads, and dependency-aware, checksum-safe removal. |
 | #32  | Hardware-aware suggestions     | **Complete:** measured platform/RAM/CPU heuristics, untested-platform warnings, explicit application, and visible trade-offs.                |
-| #33  | Quick-draft mode               | Low-cost drafts are visibly identified; upgrading approved scenes shows what changes and what additional work/cost is required.              |
+| #33  | Quick-draft mode               | **Complete:** labelled animated/540p drafts upgrade explicitly to illustrated/1080p while reusing narration; extra local work is disclosed.  |
 | #28  | Job queue                      | Initially preserve one active worker; queued jobs can be reordered/cancelled and survive restart without persisting tab-only secrets.        |
 | #29  | Batch topics                   | Imports create reviewable storyboards; batch media generation requires approval and enforces limits at execution time.                       |
 | #38  | Storage dashboard              | **Complete:** separates model/cache/job storage and previews exact app-managed cleanup targets without deleting model or browser data.       |

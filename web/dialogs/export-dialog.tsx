@@ -164,6 +164,17 @@ export function ExportDialog({
           </div>
         )}
         {pollError && <Alert color="yellow">{pollError}</Alert>}
+        {job?.quickDraft && (
+          <Alert color="blue" title={job.upgradingDraft ? 'Quick-draft upgrade' : 'Quick draft'}>
+            {job.upgradingDraft
+              ? running
+                ? 'Generating approved scene illustrations locally, then rendering a Standard 1080p project. Narration is reused; no provider charges are made.'
+                : 'The upgrade did not finish. The reviewed storyboard and completed local stages are preserved; resume to continue.'
+              : job.hasVideo
+                ? 'This project uses animated diagrams and a Compact 540p render. Review its storyboard to upgrade the scenes to illustrations and render at Standard 1080p.'
+                : 'The storyboard is ready for animated-diagram visuals and a Compact 540p preview.'}
+          </Alert>
+        )}
         {running && id && (
           <Button variant="default" onClick={() => cancel(id)}>
             Stop generation
@@ -187,9 +198,9 @@ export function ExportDialog({
             {job.error}
           </Alert>
         )}
-        {!running && id && job.hasStoryboard && (
+        {!running && id && (job.hasStoryboard || job.quickDraft) && (
           <Button variant="default" onClick={() => reviewStoryboard(id)}>
-            Review and edit storyboard
+            {job.quickDraft ? 'Review quick-draft storyboard' : 'Review and edit storyboard'}
           </Button>
         )}
         {!running && id && job.hasDraft && !job.hasStoryboard && (

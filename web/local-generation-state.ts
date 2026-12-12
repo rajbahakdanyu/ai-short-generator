@@ -15,10 +15,12 @@ export type LocalReview = HookReview & {
   format: 'illustrated' | 'animated';
   targetDurationSeconds: number;
   audience: 'general' | 'beginner' | 'intermediate';
+  imagePreset: 'turbo' | 'standard' | 'sdxl';
+  quickDraft: boolean;
+  canUpgrade: boolean;
+  upgradingDraft: boolean;
 };
-type Manifest = LocalStoryboard & {
-  settings: Pick<LocalReview, 'format' | 'targetDurationSeconds' | 'audience'> & {style: string};
-};
+type Manifest = LocalStoryboard & {settings: ReturnType<typeof localSettings.parse>};
 
 export function useLocalGeneration({
   running,
@@ -40,6 +42,7 @@ export function useLocalGeneration({
   const [sourceMaterial, setSourceMaterial] = useState('');
   const [factChecked, setFactChecked] = useState(false);
   const [forceRegenerate, setForceRegenerate] = useState(false);
+  const [quickDraft, setQuickDraft] = useState(false);
   const [review, setReview] = useState<LocalReview>();
   const [hookLoading, setHookLoading] = useState(false);
 
@@ -58,6 +61,7 @@ export function useLocalGeneration({
         topic,
         sourceMaterial: sourceMaterial || undefined,
         forceRegenerate,
+        quickDraft,
         ...settings,
         style: settings.style.trim() || undefined,
       });
@@ -69,15 +73,22 @@ export function useLocalGeneration({
   }
 
   async function openReview(id: string) {
-    if (review?.id === id) {
-      setDialog('local-review');
-      return;
-    }
     try {
-      const [{manifest}, status] = await Promise.all([
-        getJson<{manifest: Manifest}>(`jobs/${id}/draft`),
-        getJson<Job>(`jobs/${id}`),
-      ]);
+      const status = await getJson<Job>(`jobs/${id}`);
+      const canUpgrade =
+        status.quickDraft === true && status.phase === 'Complete' && status.hasVideo === true;
+      if (
+        review?.id === id &&
+        review.quickDraft === (status.quickDraft ?? false) &&
+        review.canUpgrade === canUpgrade &&
+        review.upgradingDraft === (status.upgradingDraft ?? false)
+      ) {
+        setDialog('local-review');
+        return;
+      }
+      const {manifest} = await getJson<{manifest: Manifest}>(
+        `jobs/${id}/${status.quickDraft ? 'storyboard' : 'draft'}`,
+      );
       setForceRegenerate(status.forceRegenerate ?? false);
       setReview({
         id,
@@ -94,6 +105,10 @@ export function useLocalGeneration({
         format: manifest.settings.format,
         targetDurationSeconds: manifest.settings.targetDurationSeconds,
         audience: manifest.settings.audience,
+        imagePreset: manifest.settings.imagePreset,
+        quickDraft: status.quickDraft ?? false,
+        canUpgrade,
+        upgradingDraft: status.upgradingDraft ?? false,
       });
       setDialog('local-review');
     } catch (issue) {
@@ -112,6 +127,29 @@ export function useLocalGeneration({
       setForceRegenerate(false);
     } catch (issue) {
       setJob(failedJob(issue, {id: review.id, hasStoryboard: true}));
+    }
+  }
+
+  async function upgradeDraft() {
+    if (!review || running || !review.canUpgrade) return;
+    setDialog('export');
+    setJob({
+      id: review.id,
+      phase: 'Preparing scenes',
+      progress: 0,
+      quickDraft: true,
+      upgradingDraft: true,
+      resumable: true,
+    });
+    try {
+      await post('local', {
+        mode: 'prepare',
+        planId: review.id,
+        board: review.board,
+        upgradeQuickDraft: true,
+      });
+    } catch (issue) {
+      setJob(failedJob(issue, {id: review.id, hasStoryboard: true, quickDraft: true}));
     }
   }
 
@@ -170,6 +208,8 @@ export function useLocalGeneration({
     setFactChecked,
     forceRegenerate,
     setForceRegenerate,
+    quickDraft,
+    setQuickDraft,
     review,
     setReview,
     hookLoading,
@@ -178,6 +218,7 @@ export function useLocalGeneration({
     openReview,
     generateHooks,
     prepareReview,
+    upgradeDraft,
   };
 }
 

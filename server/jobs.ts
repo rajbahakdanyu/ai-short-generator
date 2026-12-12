@@ -70,6 +70,8 @@ export type Job = {
     mode: 'direct' | 'plan' | 'prepare';
     settings: z.infer<typeof localSettings>;
     forceRegenerate?: boolean;
+    quickDraft?: boolean;
+    upgradingDraft?: boolean;
   };
 };
 
@@ -159,6 +161,8 @@ export function jobStatus(job: Job) {
     resumable: isResumable(job),
     resumeNeedsProviders: !!job.paid,
     forceRegenerate: job.local?.forceRegenerate ?? false,
+    quickDraft: job.local?.quickDraft ?? false,
+    upgradingDraft: job.local?.upgradingDraft ?? false,
     hasVideo: !!job.file,
     hasDraft: !!job.draft,
     hasCaptions: job.draft === 'project.json',

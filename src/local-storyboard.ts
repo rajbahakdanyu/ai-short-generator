@@ -50,6 +50,21 @@ export function replaceStoryboardOpening(board: LocalStoryboard, narration: stri
   return {...board, scenes: [{...opening, narration}, ...scenes]};
 }
 
+export function upgradeQuickDraftStoryboard(board: LocalStoryboard, artDirection: string): LocalStoryboard {
+  return {
+    ...board,
+    artDirection: artDirection.trim() || board.artDirection,
+    scenes: board.scenes.map((scene, index) => {
+      if (!('diagram' in scene)) throw new Error(`Quick-draft scene ${index + 1} has no diagram to upgrade.`);
+      const {diagram, ...metadata} = scene;
+      return {
+        ...metadata,
+        imagePrompt: `${diagram.heading}: show ${diagram.labels.join(', ')} in a ${diagram.layout.replace('-', ' ')} composition. Clean editorial illustration, no text.`,
+      };
+    }),
+  };
+}
+
 export function localStoryboardSchema(settings: Pick<z.infer<typeof localSettings>, 'format' | 'scenes'>) {
   return z.object({
     title: z.string().trim().min(1).max(200),

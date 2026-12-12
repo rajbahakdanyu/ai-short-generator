@@ -65,13 +65,19 @@ function ModelInput({
 }
 
 function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
-  const {settings, setSettings, topic, sourceMaterial, factChecked} = local;
+  const {settings, setSettings, topic, sourceMaterial, factChecked, quickDraft} = local;
   const [timing, setTiming] = useState<{key: string; estimate?: TimeEstimate; warning?: string}>();
   const [timingError, setTimingError] = useState<{key: string; message: string}>();
   const [checkingTiming, setCheckingTiming] = useState(false);
-  const illustrated = settings.format !== 'animated';
+  const illustrated = settings.format !== 'animated' && !quickDraft;
   const disabled = !topic.trim() || !factChecked || (illustrated && !settings.style.trim()) || busy;
-  const timingInput = {mode: 'direct' as const, settings, forceRegenerate: local.forceRegenerate};
+  const selectedPreset = presetOptions.find(({value}) => value === settings.imagePreset)?.label;
+  const timingSettings = quickDraft ? {...settings, format: 'animated' as const} : settings;
+  const timingInput = {
+    mode: 'direct' as const,
+    settings: timingSettings,
+    forceRegenerate: local.forceRegenerate,
+  };
   const timingKey = JSON.stringify(timingInput);
   const currentTiming = timing?.key === timingKey ? timing : undefined;
   const currentTimingError = timingError?.key === timingKey ? timingError.message : undefined;
@@ -93,11 +99,23 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
     <div className="local-short-form">
       <NativeSelect
         label="Video format"
+        description={
+          quickDraft
+            ? 'Quick draft uses animated diagrams; upgrading converts them to illustrations.'
+            : undefined
+        }
+        disabled={quickDraft}
         data={formatOptions}
         value={settings.format ?? 'illustrated'}
         onChange={(event) =>
           setSettings({...settings, format: event.currentTarget.value as Settings['format']})
         }
+      />
+      <Checkbox
+        label="Quick draft"
+        description="Use animated diagrams and a compact 540p preview first. Upgrade after review to generate illustrations and a Standard 1080p render."
+        checked={quickDraft}
+        onChange={(event) => local.setQuickDraft(event.currentTarget.checked)}
       />
       <Textarea
         label="Topic"
@@ -188,11 +206,20 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
         onChange={(event) => local.setFactChecked(event.currentTarget.checked)}
       />
       <Alert color="blue" title="Preflight · local models only">
+        {quickDraft && (
+          <Text size="sm">
+            Quick draft skips image-model generation and renders at Compact 540p. Upgrading the reviewed
+            storyboard later replaces its diagrams with {selectedPreset ?? 'configured-model'} illustrations,
+            reuses narration, and renders at Standard 1080p. This uses additional local compute and storage,
+            with no paid provider requests.
+          </Text>
+        )}
         <Text size="sm">
           Create storyboard: 1 local script generation; no media or MP4 is generated yet. Skip review: 1
           script generation, {settings.scenes} scene{settings.scenes === 1 ? '' : 's'} of{' '}
           {illustrated ? 'local illustrations' : 'moving diagrams'}, {settings.scenes} local narration
-          synthesis operation{settings.scenes === 1 ? '' : 's'}, then a local MP4 render.
+          synthesis operation{settings.scenes === 1 ? '' : 's'}, then a local {quickDraft ? '540p' : 'MP4'}{' '}
+          render.
         </Text>
         <Text size="sm">
           Script: {settings.scriptModel}; narration: {settings.voiceModel} with Kokoro
@@ -243,10 +270,10 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
       </Alert>
       <div className="generation-actions">
         <Button className="primary" disabled={disabled} onClick={() => void local.start(true)}>
-          Create storyboard to review
+          {quickDraft ? 'Create quick-draft storyboard to review' : 'Create storyboard to review'}
         </Button>
         <Button variant="default" disabled={disabled} onClick={() => void local.start(false)}>
-          Skip review and generate MP4
+          {quickDraft ? 'Skip review and generate quick draft' : 'Skip review and generate MP4'}
         </Button>
       </div>
     </div>

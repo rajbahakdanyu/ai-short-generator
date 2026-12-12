@@ -7,7 +7,11 @@ import {setTimeout} from 'node:timers/promises';
 import {createServer, type ViteDevServer} from 'vite';
 import {studioApi} from '../server/studio-api.ts';
 import {localSettings} from '../src/local-settings.ts';
-import {localStoryboardSchema, replaceStoryboardOpening} from '../src/local-storyboard.ts';
+import {
+  localStoryboardSchema,
+  replaceStoryboardOpening,
+  upgradeQuickDraftStoryboard,
+} from '../src/local-storyboard.ts';
 import {parseHookAlternativesResponse, parseRewriteResponse} from '../src/local-topic.ts';
 import {type HookReview, localReviewHookIsStale, localReviewNeedsHookApproval} from '../web/hook-review.ts';
 
@@ -95,6 +99,45 @@ test('choosing a hook only changes the opening and detects changed story context
   );
 });
 
+test('quick-draft upgrades turn reviewed diagrams into image prompts without changing narration', () => {
+  const board = {
+    title: 'Reviewed flow',
+    scenes: [
+      {
+        narration: 'Water moves through the cycle.',
+        sources: 'Source note.',
+        sourceVerified: true,
+        diagram: {
+          heading: 'Water cycle',
+          layout: 'pipeline' as const,
+          labels: ['Evaporation', 'Condensation', 'Precipitation'],
+        },
+      },
+    ],
+  };
+  const upgraded = upgradeQuickDraftStoryboard(board, 'Editorial science style');
+  const scene = upgraded.scenes[0];
+  assert.ok(scene && 'imagePrompt' in scene);
+  assert.equal(scene.narration, board.scenes[0]?.narration);
+  assert.equal(scene.sources, 'Source note.');
+  assert.equal(scene.sourceVerified, true);
+  assert.equal(upgraded.artDirection, 'Editorial science style');
+  assert.match(scene.imagePrompt, /Water cycle/);
+  assert.match(scene.imagePrompt, /Evaporation, Condensation, Precipitation/);
+  assert.doesNotThrow(() =>
+    localStoryboardSchema(localSettings.parse({format: 'illustrated', scenes: 1})).parse(upgraded),
+  );
+  assert.throws(() =>
+    upgradeQuickDraftStoryboard(
+      {
+        title: 'Already illustrated',
+        scenes: [{narration: 'Keep this visual.', imagePrompt: 'Existing prompt.'}],
+      },
+      'Editorial science style',
+    ),
+  );
+});
+
 function serverAddress(server: {address(): unknown}) {
   const address = server.address();
   assert.ok(address && typeof address === 'object' && 'port' in address);
@@ -111,6 +154,15 @@ test('local storyboards can be planned, reviewed, edited and validated before pr
   const board = {
     title: 'A generated title',
     scenes: [{narration: 'Original narration.', imagePrompt: 'Original visual prompt.'}],
+  };
+  const quickBoard = {
+    title: 'A quick-draft title',
+    scenes: [
+      {
+        narration: 'Water moves through the cycle.',
+        diagram: {heading: 'Water cycle', layout: 'pipeline', labels: ['Evaporation', 'Clouds', 'Rain']},
+      },
+    ],
   };
   let studio: ViteDevServer | undefined;
   try {
@@ -129,6 +181,8 @@ const prompt = args[args.indexOf('-p') + 1];
 fs.writeFileSync(process.env.PLAN_PROMPT_PATH, prompt);
 if (prompt.includes('exactly three alternative opening sentences')) {
   process.stdout.write(JSON.stringify({hooks: ['A new opening.', 'Another start.', 'One more hook.']}));
+} else if (prompt.includes('Each diagram shows exactly three named objects')) {
+  process.stdout.write(${JSON.stringify(JSON.stringify(quickBoard))});
 } else {
   process.stdout.write(${JSON.stringify(JSON.stringify(board))});
 }
@@ -207,6 +261,31 @@ if (prompt.includes('exactly three alternative opening sentences')) {
     assert.ok(
       (await readFile(join(directory, 'prompt.txt'), 'utf8')).includes(JSON.stringify(sourceMaterial)),
     );
+    const quick = await request('local', {
+      ...settings,
+      format: 'illustrated',
+      quickDraft: true,
+      mode: 'plan',
+      topic: 'How does water move through its cycle?',
+    });
+    assert.equal(quick.response.status, 202);
+    const quickComplete = await waitFor(quick.body.id, 'Complete');
+    assert.equal(quickComplete.quickDraft, true);
+    const quickGenerated = await request(`jobs/${quick.body.id}/storyboard`);
+    assert.equal(quickGenerated.body.kind, 'local-storyboard');
+    assert.equal(quickGenerated.body.manifest.settings.format, 'animated');
+    assert.deepEqual(quickGenerated.body.manifest.scenes, [
+      {...quickBoard.scenes[0], sourceVerified: false, targetSeconds: settings.targetDurationSeconds},
+    ]);
+    assert.ok(quickGenerated.body.manifest.scenes[0].diagram);
+    const refusedUpgrade = await request('local', {
+      mode: 'prepare',
+      planId: quick.body.id,
+      board: quickGenerated.body.manifest,
+      upgradeQuickDraft: true,
+    });
+    assert.ok(refusedUpgrade.response.status >= 400);
+    assert.match(refusedUpgrade.body.error, /completed quick-draft project/);
     const hooks = await request('hooks', {
       narrations: ['Original narration.', 'Story context.'],
       scriptModel: settings.scriptModel,

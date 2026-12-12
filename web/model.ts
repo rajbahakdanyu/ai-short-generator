@@ -69,6 +69,8 @@ export type Job = {
   hasVideo?: boolean;
   hasCaptions?: boolean;
   hasStoryboard?: boolean;
+  quickDraft?: boolean;
+  upgradingDraft?: boolean;
   localMode?: 'direct' | 'plan' | 'prepare';
   detail?: string;
   startedAt?: number;

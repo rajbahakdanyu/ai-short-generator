@@ -9,7 +9,11 @@ import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
 import {clearGenerationCache, generationCacheDirectory} from '../src/generation-cache.ts';
 import {localSettings} from '../src/local-settings.ts';
-import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
+import {
+  type LocalStoryboard,
+  localStoryboardSchema,
+  upgradeQuickDraftStoryboard,
+} from '../src/local-storyboard.ts';
 import {generateHookAlternatives, rewriteSelectedText} from '../src/local-topic.ts';
 import {normalizeReferenceImage, toWav} from '../src/media.ts';
 import {mixAudio} from '../src/mix-audio.ts';
@@ -114,21 +118,43 @@ async function resumeJob(req: IncomingMessage, id: string): Promise<PendingJob> 
   return {id, job, task: (signal) => queuePaid({mode}, providers, job, id, {signal, videoKey})};
 }
 
-async function prepareLocal({planId: id, board: approved}: z.infer<typeof localPrepareRequest>) {
+async function prepareLocal({
+  planId: id,
+  board: approved,
+  upgradeQuickDraft,
+}: z.infer<typeof localPrepareRequest>) {
   const job = await readJob(id);
+  if (!job) throw new Error('This local storyboard no longer exists.');
   if (
-    !job ||
+    upgradeQuickDraft &&
+    (!job.local?.quickDraft || job.phase !== 'Complete' || !job.file || job.draft !== 'project.json')
+  )
+    throw new Error('Only a completed quick-draft project with a rendered video can be upgraded.');
+  if (
     !['Complete', 'Failed', 'Cancelled'].includes(job.phase) ||
     !job.local ||
     !['plan', 'prepare'].includes(job.local.mode) ||
-    job.draft !== 'local-storyboard.json'
+    (!upgradeQuickDraft && job.draft !== 'local-storyboard.json')
   )
     throw new Error('Review a completed local storyboard before preparing scenes.');
-  const settings = localSettings.parse(job.local.settings);
-  const board = localStoryboardSchema(settings).parse(approved) as LocalStoryboard;
-  job.local = {...job.local, mode: 'prepare', settings};
+  const previousSettings = localSettings.parse(job.local.settings);
+  const reviewedBoard = localStoryboardSchema(previousSettings).parse(approved) as LocalStoryboard;
+  const settings = upgradeQuickDraft
+    ? localSettings.parse({...previousSettings, format: 'illustrated'})
+    : previousSettings;
+  const board = localStoryboardSchema(settings).parse(
+    upgradeQuickDraft ? upgradeQuickDraftStoryboard(reviewedBoard, previousSettings.style) : reviewedBoard,
+  ) as LocalStoryboard;
+  job.local = {
+    ...job.local,
+    mode: 'prepare',
+    settings,
+    forceRegenerate: upgradeQuickDraft ? false : job.local.forceRegenerate,
+    upgradingDraft: upgradeQuickDraft || job.local.upgradingDraft,
+  };
+  job.draft = 'local-storyboard.json';
   job.progress = 0;
-  job.detail = 'Preparing approved storyboard';
+  job.detail = upgradeQuickDraft ? 'Upgrading approved quick-draft scenes' : 'Preparing approved storyboard';
   await writeJson(join(jobDirectory(id), 'local-storyboard.json'), {...board, settings});
   await restartJob(id, job, 'Preparing scenes');
   return {id, job, task: (signal: AbortSignal) => prepareLocalJob(board, settings, job, id, signal)};
@@ -137,10 +163,15 @@ async function prepareLocal({planId: id, board: approved}: z.infer<typeof localP
 async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   const decoded = await readJson(req);
   if (localMode.parse(decoded).mode === 'prepare') return prepareLocal(localPrepareRequest.parse(decoded));
-  const {topic, sourceMaterial, mode, forceRegenerate, ...settings} = localGenerationRequest.parse(decoded);
+  const {topic, sourceMaterial, mode, forceRegenerate, quickDraft, ...inputSettings} =
+    localGenerationRequest.parse(decoded);
+  const settings = localSettings.parse({
+    ...inputSettings,
+    ...(quickDraft ? {format: 'animated'} : {}),
+  });
   const id = randomUUID();
   const job = await createJob(id);
-  job.local = {mode, settings, forceRegenerate};
+  job.local = {mode, settings, forceRegenerate, quickDraft};
   job.timingProfile = localTimingProfile(settings, mode, forceRegenerate);
   await saveJob(id, job);
   return {
@@ -514,6 +545,14 @@ async function sendJobResource(
   if (!resource) return json(res, 200, jobStatus(job));
   if (resource === 'video' && job.phase === 'Complete' && job.file)
     return serveMedia(req, res, job.file, 'video/mp4');
+  if (resource === 'storyboard' && job.local?.quickDraft)
+    return json(res, 200, {
+      kind: 'local-storyboard',
+      manifest: {
+        ...(await readLocalBoard(id, job.local.settings)),
+        settings: job.local.settings,
+      },
+    });
   if (!job.draft) return notFound(res);
   if (resource === 'draft') return json(res, 200, await readDraft(id, job.draft, job.local));
   if (job.draft === 'project.json' && (resource === 'captions.srt' || resource === 'captions.vtt')) {

@@ -559,6 +559,7 @@ export function Studio() {
         busy={busy}
         hookLoading={local.hookLoading}
         generateHooks={() => void local.generateHooks()}
+        upgrade={() => void local.upgradeDraft()}
         forceRegenerate={local.forceRegenerate}
         prepare={() => void local.prepareReview()}
       />

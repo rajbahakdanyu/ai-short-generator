@@ -144,11 +144,13 @@ export const localGenerationRequest = localSettings.extend({
   sourceMaterial: sourceMaterialSchema.optional(),
   mode: z.enum(['direct', 'plan']),
   forceRegenerate: z.boolean().default(false),
+  quickDraft: z.boolean().default(false),
 });
 export const localPrepareRequest = z.object({
   mode: z.literal('prepare'),
   planId: z.string().regex(idPattern),
   board: z.unknown(),
+  upgradeQuickDraft: z.boolean().default(false),
 });
 
 export const voiceRequest = z.object({

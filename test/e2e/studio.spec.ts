@@ -83,6 +83,89 @@ test('hardware recommendations remain advisory until explicitly applied', async 
   await page.keyboard.press('Escape');
 });
 
+test('quick drafts are identified and require explicit approval before upgrading', async ({page}) => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const localRequests: Record<string, unknown>[] = [];
+  const paidRequests: string[] = [];
+  const quickStatus = {
+    phase: 'Complete',
+    progress: 1,
+    quickDraft: true,
+    hasDraft: true,
+    hasVideo: true,
+    hasStoryboard: false,
+    localMode: 'prepare',
+  };
+  await page.route('**/api/studio/local', async (route) => {
+    localRequests.push(route.request().postDataJSON());
+    await route.fulfill({status: 202, contentType: 'application/json', body: JSON.stringify({id})});
+  });
+  await page.route(`**/api/studio/jobs/${id}**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/draft') || path.endsWith('/storyboard')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          kind: 'local-storyboard',
+          manifest: {
+            title: 'Water cycle',
+            scenes: [
+              {
+                narration: 'Water moves through its cycle.',
+                diagram: {
+                  heading: 'Water cycle',
+                  layout: 'pipeline',
+                  labels: ['Evaporation', 'Clouds', 'Rain'],
+                },
+              },
+            ],
+            settings: {
+              format: 'animated',
+              targetDurationSeconds: 45,
+              audience: 'general',
+              imagePreset: 'turbo',
+              style: 'Editorial science illustration',
+            },
+          },
+        }),
+      });
+    } else {
+      await route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(quickStatus)});
+    }
+  });
+  page.on('request', (requestEvent) => {
+    const path = new URL(requestEvent.url()).pathname;
+    if (['/api/studio/paid', '/api/studio/preflight', '/api/studio/scene-visual'].includes(path))
+      paidRequests.push(path);
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Generate', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Local model settings'}).click();
+  const localDialog = page.getByRole('dialog', {name: 'Local generation'});
+  await localDialog.getByRole('tab', {name: 'Short settings'}).click();
+  await localDialog.getByLabel('Quick draft').check();
+  await expect(localDialog.getByLabel('Video format')).toBeDisabled();
+  await localDialog.getByLabel('Topic').fill('How does water move through its cycle?');
+  await localDialog.getByLabel('I will fact-check the generated narration before publishing').check();
+  await expect(localDialog.getByText(/Compact 540p/)).toBeVisible();
+  await localDialog.getByRole('button', {name: 'Create quick-draft storyboard to review'}).click();
+
+  const exportDialog = page.getByRole('dialog', {name: 'Generation and export'});
+  await exportDialog.getByRole('button', {name: 'Review quick-draft storyboard'}).waitFor();
+  await exportDialog.getByRole('button', {name: 'Review quick-draft storyboard'}).click();
+  const review = page.getByRole('dialog', {name: 'Review local storyboard'});
+  await expect(review.getByText('Quick draft · animated diagrams · Compact 540p')).toBeVisible();
+  await review.getByRole('button', {name: 'Upgrade approved storyboard'}).click();
+
+  expect(localRequests).toHaveLength(2);
+  expect(localRequests[0]?.quickDraft).toBe(true);
+  expect(localRequests[1]?.upgradeQuickDraft).toBe(true);
+  expect(localRequests[1]?.planId).toBe(id);
+  expect(paidRequests).toEqual([]);
+});
+
 test('imports, edits, replaces narration, saves/reopens, and exports without paid requests', async ({
   page,
   request,

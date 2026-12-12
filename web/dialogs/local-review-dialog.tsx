@@ -1,4 +1,4 @@
-import {Button, Checkbox, Modal, NativeSelect, NumberInput, Textarea, TextInput} from '@mantine/core';
+import {Alert, Button, Checkbox, Modal, NativeSelect, NumberInput, Textarea, TextInput} from '@mantine/core';
 import type {Dispatch, SetStateAction} from 'react';
 import {type LocalStoryboard, replaceStoryboardOpening} from '../../src/local-storyboard.ts';
 import {localReviewHookIsStale, localReviewNeedsHookApproval} from '../hook-review.ts';
@@ -182,6 +182,7 @@ export function LocalReviewDialog({
   setReview,
   prepare,
   busy,
+  upgrade,
   hookLoading,
   generateHooks,
   forceRegenerate,
@@ -192,6 +193,7 @@ export function LocalReviewDialog({
   setReview: Dispatch<SetStateAction<LocalReview | undefined>>;
   prepare: () => void;
   busy: boolean;
+  upgrade: () => void;
   hookLoading: boolean;
   generateHooks: () => void;
   forceRegenerate: boolean;
@@ -239,6 +241,22 @@ export function LocalReviewDialog({
             {review.audience === 'general' ? 'general audience' : review.audience}. Edit the script and
             visuals before local media generation starts.
           </p>
+          {review.quickDraft && (
+            <Alert
+              color="blue"
+              title={
+                !review.upgradingDraft
+                  ? 'Quick draft · animated diagrams · Compact 540p'
+                  : 'Quick-draft upgrade interrupted'
+              }
+            >
+              {review.upgradingDraft
+                ? 'The upgrade stopped before completion. The reviewed storyboard and completed local stages are preserved; close this dialog and resume the job to continue.'
+                : review.canUpgrade
+                  ? `This draft avoids image generation. Upgrade to replace all ${review.board.scenes.length} diagrams with ${review.imagePreset === 'turbo' ? 'SD-Turbo' : review.imagePreset} illustrations. Narration and its timing are reused; the final project renders at Standard 1080p. Upgrade uses local compute and storage, not paid provider requests.`
+                  : 'This storyboard will first generate animated diagrams and a 540p preview. After reviewing that draft, reopen its storyboard to upgrade all scenes to illustrations and render at 1080p.'}
+            </Alert>
+          )}
           {forceRegenerate && (
             <p className="modal-note">
               Force regenerate is enabled. Shared cached media will be bypassed for this job.
@@ -347,13 +365,21 @@ export function LocalReviewDialog({
               patch={(update) => patchScene(index, update)}
             />
           ))}
-          <Button
-            className="primary"
-            onClick={prepare}
-            disabled={busy || hookLoading || localReviewNeedsHookApproval(review)}
-          >
-            Generate visuals, narration, and MP4
-          </Button>
+          {review.upgradingDraft ? null : review.canUpgrade ? (
+            <Button className="primary" onClick={upgrade} disabled={busy || hookLoading}>
+              Upgrade approved storyboard
+            </Button>
+          ) : (
+            <Button
+              className="primary"
+              onClick={prepare}
+              disabled={busy || hookLoading || localReviewNeedsHookApproval(review)}
+            >
+              {review.quickDraft
+                ? 'Generate quick-draft visuals, narration, and 540p MP4'
+                : 'Generate visuals, narration, and MP4'}
+            </Button>
+          )}
         </div>
       )}
     </Modal>

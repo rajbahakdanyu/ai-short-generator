@@ -27,6 +27,8 @@ pnpm studio
 
 Choose a story structure (question, myth, example, or process) and optionally edit its beat guidance before planning. These controls affect new storyboards only; reviewed scenes remain editable and are not changed when you switch or cancel.
 
+For a faster first preview, enable **Quick draft** before planning. It uses animated diagrams and a Compact 540p render instead of generating images. After reviewing the result, open its storyboard and explicitly choose **Upgrade approved storyboard** to generate local illustrations for the reviewed scenes, reuse narration and timing, and render at Standard 1080p. The upgrade uses additional local compute and storage but makes no paid provider requests.
+
 During local storyboard review, generate three opening alternatives with the configured local script model. Compare them with the current opening, then explicitly keep it or choose an alternative before preparing media. Only the opening scene is replaced; if narration changes after generating options, generate a fresh set before continuing.
 
 Local and paid topic planning also accept a total target duration. The planner divides that into editable per-scene budgets; after narration is recorded, Studio compares the measured speech duration with each budget. Budgets are guidance only: recordings are never silently cut off.

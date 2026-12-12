@@ -104,7 +104,7 @@ export async function runLocalJob(
   const board = await measureStage(job, 'script', basename(parsedSettings.scriptModel), () =>
     planLocalTopic(topic, reporter(job), signal, parsedSettings, sourceMaterial),
   );
-  job.local = {mode: 'prepare', settings: parsedSettings, forceRegenerate};
+  job.local = {...job.local, mode: 'prepare', settings: parsedSettings, forceRegenerate};
   job.draft = 'local-storyboard.json';
   await writeJson(join(directory, 'local-storyboard.json'), {...board, settings});
   await saveJob(id, job);
@@ -120,19 +120,24 @@ export async function prepareLocalJob(
 ) {
   const directory = jobDirectory(id);
   const parsedSettings = localSettings.parse(settings);
-  await saveProject(
+  const project = await measureStage(
     job,
-    directory,
-    await measureStage(
-      job,
-      'media',
-      `${basename(parsedSettings.imageModel)} + ${basename(parsedSettings.voiceModel)}`,
-      () =>
-        prepareLocalStoryboard(board, directory, reporter(job), signal, parsedSettings, {
-          forceRegenerate: job.local?.forceRegenerate,
-        }),
-    ),
+    'media',
+    `${basename(parsedSettings.imageModel)} + ${basename(parsedSettings.voiceModel)}`,
+    () =>
+      prepareLocalStoryboard(board, directory, reporter(job), signal, parsedSettings, {
+        forceRegenerate: job.local?.forceRegenerate,
+      }),
   );
+  const upgradingDraft = job.local?.upgradingDraft === true;
+  const quickDraft = job.local?.quickDraft === true && !upgradingDraft;
+  const exportQuality = upgradingDraft
+    ? {preset: 'standard' as const}
+    : quickDraft
+      ? {preset: 'compact' as const}
+      : undefined;
+  await saveProject(job, directory, exportQuality ? {...project, exportQuality} : project);
+  if (upgradingDraft && job.local) job.local = {...job.local, quickDraft: false, upgradingDraft: false};
   await renderJob(job, id, signal);
 }
 
