@@ -10,7 +10,7 @@ import {errorMessage} from '../src/errors.ts';
 import {clearGenerationCache} from '../src/generation-cache.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
-import {rewriteSelectedText} from '../src/local-topic.ts';
+import {generateHookAlternatives, rewriteSelectedText} from '../src/local-topic.ts';
 import {toWav} from '../src/media.ts';
 import {mixAudio} from '../src/mix-audio.ts';
 import {narrationText, projectSchema} from '../src/project.ts';
@@ -48,6 +48,7 @@ import {
 } from './pipelines.ts';
 import {
   audioMixRequest,
+  hookAlternativesRequest,
   localGenerationRequest,
   localMode,
   localPrepareRequest,
@@ -275,6 +276,23 @@ async function rewriteSelection(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+async function hookAlternatives(req: IncomingMessage, res: ServerResponse) {
+  const {narrations, scriptModel} = hookAlternativesRequest.parse(await readJson(req));
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  req.once('aborted', cancel);
+  res.once('close', cancel);
+  if (req.aborted || res.destroyed) controller.abort();
+  try {
+    const hooks = await generateHookAlternatives(narrations, scriptModel, controller.signal);
+    controller.signal.throwIfAborted();
+    json(res, 200, {hooks});
+  } finally {
+    req.off('aborted', cancel);
+    res.off('close', cancel);
+  }
+}
+
 async function previewAudioMix(req: IncomingMessage, res: ServerResponse) {
   const form = await parseUpload(req);
   const controller = new AbortController();
@@ -402,6 +420,7 @@ export function studioApi(): Plugin {
     if (path === '/api/studio/voice') return preview(req, res, previewVoice);
     if (path === '/api/studio/audio-mix') return preview(req, res, previewAudioMix);
     if (path === '/api/studio/rewrite') return preview(req, res, rewriteSelection);
+    if (path === '/api/studio/hooks') return preview(req, res, hookAlternatives);
     if (path === '/api/studio/scene-visual') return preview(req, res, regenerateSceneVisual);
     if (path === '/api/studio/local') return launch(res, () => startLocal(req));
     if (path === '/api/studio/paid') return launch(res, () => startPaid(req));

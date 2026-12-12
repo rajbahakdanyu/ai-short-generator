@@ -131,6 +131,18 @@ export const rewriteRequest = z.object({
   scriptModel: localSettings.shape.scriptModel,
 });
 
+export const hookAlternativesRequest = z.object({
+  narrations: z
+    .array(z.string().trim().min(1).max(4000))
+    .min(1)
+    .max(6)
+    .refine(
+      (narrations) => narrations.reduce((length, narration) => length + narration.length, 0) <= 8000,
+      'Story context is limited to 8000 characters.',
+    ),
+  scriptModel: localSettings.shape.scriptModel,
+});
+
 export const sceneVisualRequest = z.object({
   consent: z.literal(true),
   kind: z.enum(['image', 'video']),

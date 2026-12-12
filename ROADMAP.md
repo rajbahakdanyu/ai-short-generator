@@ -362,6 +362,12 @@ instruction. The original and suggestion are compared before an explicit apply;
 only the selected range is replaced, and edits made while generation runs make
 the suggestion stale rather than overwriting newer narration.
 
+**Completed: #11, local hook alternatives.** Local storyboard review can generate
+three distinct openings with the configured script model. Users compare them
+with the current opening and explicitly keep it or choose an alternative before
+media generation; only scene one's narration changes, and later-scene narration
+changes invalidate stale options.
+
 | Idea | Work                        | Completion criteria                                                                                                                             |
 | ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                |

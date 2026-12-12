@@ -1,6 +1,7 @@
 import {Button, Modal, NativeSelect, NumberInput, Textarea, TextInput} from '@mantine/core';
 import type {Dispatch, SetStateAction} from 'react';
-import type {LocalStoryboard} from '../../src/local-storyboard.ts';
+import {type LocalStoryboard, replaceStoryboardOpening} from '../../src/local-storyboard.ts';
+import {localReviewHookIsStale, localReviewNeedsHookApproval} from '../hook-review.ts';
 import type {LocalReview} from '../local-generation-state.ts';
 
 type ReviewScene = LocalStoryboard['scenes'][number];
@@ -164,6 +165,8 @@ export function LocalReviewDialog({
   setReview,
   prepare,
   busy,
+  hookLoading,
+  generateHooks,
   forceRegenerate,
 }: {
   opened: boolean;
@@ -172,6 +175,8 @@ export function LocalReviewDialog({
   setReview: Dispatch<SetStateAction<LocalReview | undefined>>;
   prepare: () => void;
   busy: boolean;
+  hookLoading: boolean;
+  generateHooks: () => void;
   forceRegenerate: boolean;
 }) {
   function patchScene(index: number, patch: (scene: ReviewScene) => ReviewScene) {
@@ -184,6 +189,21 @@ export function LocalReviewDialog({
             scenes: current.board.scenes.map((scene, i) => (i === index ? patch(scene) : scene)),
           },
         },
+    );
+  }
+
+  function chooseHook(choice: 'current' | number) {
+    if (!review || localReviewHookIsStale(review)) return;
+    const narration = choice === 'current' ? review.hookOriginal : review.hookAlternatives?.[choice];
+    if (!narration) return;
+    setReview((current) =>
+      current?.id === review.id
+        ? {
+            ...current,
+            board: choice === 'current' ? current.board : replaceStoryboardOpening(current.board, narration),
+            hookChoice: choice,
+          }
+        : current,
     );
   }
 
@@ -223,6 +243,56 @@ export function LocalReviewDialog({
               }}
             />
           )}
+          <fieldset className="storyboard-review-scene">
+            <legend>Opening alternatives</legend>
+            <p className="modal-note">
+              Generate three local options, compare them with the current opening, then explicitly choose one
+              before preparing media. Later scenes stay unchanged.
+            </p>
+            <Button
+              variant="default"
+              loading={hookLoading}
+              disabled={busy || hookLoading}
+              onClick={generateHooks}
+            >
+              Generate hook alternatives
+            </Button>
+            {review.hookAlternatives && (
+              <>
+                <Textarea label="Current opening" value={review.hookOriginal ?? ''} readOnly />
+                <Button
+                  className={review.hookChoice === 'current' ? 'primary' : undefined}
+                  variant={review.hookChoice === 'current' ? undefined : 'default'}
+                  disabled={busy || hookLoading || localReviewHookIsStale(review)}
+                  onClick={() => chooseHook('current')}
+                >
+                  Keep current opening
+                </Button>
+                {review.hookAlternatives.map((hook, index) => (
+                  <div key={`${review.id}-hook-${hook}`} className="generation-fields">
+                    <Textarea label={`Alternative ${index + 1}`} value={hook} readOnly />
+                    <Button
+                      className={review.hookChoice === index ? 'primary' : undefined}
+                      variant={review.hookChoice === index ? undefined : 'default'}
+                      disabled={busy || hookLoading || localReviewHookIsStale(review)}
+                      onClick={() => chooseHook(index)}
+                    >
+                      Use alternative {index + 1}
+                    </Button>
+                  </div>
+                ))}
+                {localReviewHookIsStale(review) && (
+                  <p className="modal-note">
+                    The storyboard changed after these alternatives were generated. Generate new options
+                    before choosing an opening.
+                  </p>
+                )}
+                {!localReviewHookIsStale(review) && review.hookChoice === undefined && (
+                  <p className="modal-note">Choose one opening before preparing media.</p>
+                )}
+              </>
+            )}
+          </fieldset>
           {review.board.scenes.map((scene, index) => (
             <ReviewSceneFields
               key={review.sceneIds[index]}
@@ -233,7 +303,11 @@ export function LocalReviewDialog({
               patch={(update) => patchScene(index, update)}
             />
           ))}
-          <Button className="primary" onClick={prepare} disabled={busy}>
+          <Button
+            className="primary"
+            onClick={prepare}
+            disabled={busy || hookLoading || localReviewNeedsHookApproval(review)}
+          >
             Generate visuals, narration, and MP4
           </Button>
         </div>

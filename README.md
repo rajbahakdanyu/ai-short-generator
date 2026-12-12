@@ -27,6 +27,8 @@ pnpm studio
 
 Choose a story structure (question, myth, example, or process) and optionally edit its beat guidance before planning. These controls affect new storyboards only; reviewed scenes remain editable and are not changed when you switch or cancel.
 
+During local storyboard review, generate three opening alternatives with the configured local script model. Compare them with the current opening, then explicitly keep it or choose an alternative before preparing media. Only the opening scene is replaced; if narration changes after generating options, generate a fresh set before continuing.
+
 Local and paid topic planning also accept a total target duration. The planner divides that into editable per-scene budgets; after narration is recorded, Studio compares the measured speech duration with each budget. Budgets are guidance only: recordings are never silently cut off.
 
 Set a shared art direction when planning local or paid visuals, then add a per-scene override in storyboard review or the scene inspector. The shared direction and overrides travel with project exports and are applied when generating or regenerating visuals.

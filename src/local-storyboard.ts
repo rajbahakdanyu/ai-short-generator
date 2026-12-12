@@ -40,6 +40,12 @@ export type LocalStoryboard = {
   )[];
 };
 
+export function replaceStoryboardOpening(board: LocalStoryboard, narration: string): LocalStoryboard {
+  const [opening, ...scenes] = board.scenes;
+  if (!opening) throw new Error('The storyboard has no opening scene.');
+  return {...board, scenes: [{...opening, narration}, ...scenes]};
+}
+
 export function localStoryboardSchema(settings: Pick<z.infer<typeof localSettings>, 'format' | 'scenes'>) {
   return z.object({
     title: z.string().trim().min(1).max(200),

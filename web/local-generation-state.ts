@@ -4,13 +4,13 @@ import {errorMessage} from '../src/errors.ts';
 import {localSettings} from '../src/local-settings.ts';
 import type {LocalStoryboard} from '../src/local-storyboard.ts';
 import {getJson, post, startJob} from './api.ts';
+import {type HookReview, localReviewNeedsHookApproval} from './hook-review.ts';
 import {failedJob} from './job-state.ts';
 import type {Job, StudioDialog} from './model.ts';
 
 export type LocalTab = 'short' | 'models';
-export type LocalReview = {
+export type LocalReview = HookReview & {
   id: string;
-  board: LocalStoryboard;
   sceneIds: string[];
   format: 'illustrated' | 'animated';
   targetDurationSeconds: number;
@@ -40,6 +40,7 @@ export function useLocalGeneration({
   const [factChecked, setFactChecked] = useState(false);
   const [forceRegenerate, setForceRegenerate] = useState(false);
   const [review, setReview] = useState<LocalReview>();
+  const [hookLoading, setHookLoading] = useState(false);
 
   function open(next: LocalTab, suggestedTopic?: string) {
     if (suggestedTopic) setTopic((current) => current || suggestedTopic);
@@ -98,7 +99,8 @@ export function useLocalGeneration({
   }
 
   async function prepareReview() {
-    if (!review || running) return;
+    if (!review || running || hookLoading) return;
+    if (localReviewNeedsHookApproval(review)) return;
     setDialog('export');
     try {
       await post('local', {mode: 'prepare', planId: review.id, board: review.board});
@@ -107,6 +109,48 @@ export function useLocalGeneration({
       setForceRegenerate(false);
     } catch (issue) {
       setJob(failedJob(issue, {id: review.id, hasStoryboard: true}));
+    }
+  }
+
+  async function generateHooks() {
+    if (!review || running || hookLoading) return;
+    const current = review;
+    const narrations = current.board.scenes.map((scene) => scene.narration);
+    if (!narrations[0]) {
+      setError('Add an opening scene before generating hook alternatives.');
+      return;
+    }
+    setHookLoading(true);
+    setError('');
+    setReview((value) =>
+      value?.id === current.id
+        ? {
+            ...value,
+            hookAlternatives: undefined,
+            hookOriginal: undefined,
+            hookContext: undefined,
+            hookChoice: undefined,
+          }
+        : value,
+    );
+    try {
+      const response = await post('hooks', {narrations, scriptModel: settings.scriptModel});
+      const result: {hooks: string[]} = await response.json();
+      setReview((value) =>
+        value && value.id === current.id
+          ? {
+              ...value,
+              hookAlternatives: result.hooks,
+              hookOriginal: narrations[0],
+              hookContext: narrations.slice(1),
+              hookChoice: undefined,
+            }
+          : value,
+      );
+    } catch (issue) {
+      setError(errorMessage(issue));
+    } finally {
+      setHookLoading(false);
     }
   }
 
@@ -123,9 +167,11 @@ export function useLocalGeneration({
     setForceRegenerate,
     review,
     setReview,
+    hookLoading,
     open,
     start,
     openReview,
+    generateHooks,
     prepareReview,
   };
 }

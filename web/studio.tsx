@@ -77,9 +77,10 @@ export function Studio() {
   const brandKits = useBrandKits(report);
   const {job, setJob, running, pollError} = useStudioJobs();
   const generationBusy = running || !!voiceScene || !!visualScene;
-  const busy = generationBusy || mixing;
+  const sharedBusy = generationBusy || mixing;
   const library = useProjectLibrary({draft, hydrated, setDraft, select: setSelectedId, setDialog, setError});
-  const local = useLocalGeneration({running: busy, setJob, setDialog, setError});
+  const local = useLocalGeneration({running: sharedBusy, setJob, setDialog, setError});
+  const busy = sharedBusy || local.hookLoading;
   const index = Math.max(
     0,
     draft.scenes.findIndex((item) => item.id === selectedId),
@@ -476,6 +477,8 @@ export function Studio() {
         review={local.review}
         setReview={local.setReview}
         busy={busy}
+        hookLoading={local.hookLoading}
+        generateHooks={() => void local.generateHooks()}
         forceRegenerate={local.forceRegenerate}
         prepare={() => void local.prepareReview()}
       />

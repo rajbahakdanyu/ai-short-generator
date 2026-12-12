@@ -510,6 +510,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('export', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('audio-mix', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('rewrite', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('hooks', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
@@ -552,6 +553,13 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     assert.equal(emptyRewrite.status, 400);
     assert.ok((await emptyRewrite.json()).error);
+    const emptyHooks = await fetch(`${base}/hooks`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({narrations: []}),
+    });
+    assert.equal(emptyHooks.status, 400);
+    assert.ok((await emptyHooks.json()).error);
     for (const input of [
       {scenes: [{frames: 30}], audioMix: {enabled: false}},
       {scenes: [{frames: 30}], audioMix: {enabled: true, narrationVolume: 2.01}},
@@ -587,6 +595,11 @@ test('Studio API guards requests and shares one generation slot', async () => {
       method: 'POST',
       headers,
       body: JSON.stringify({selectedText: 'Only these words'}),
+    });
+    await expect('hooks', 409, 'Another generation is running.', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({narrations: ['Opening', 'Story continues.']}),
     });
     await expect('scene-visual', 409, 'Another generation is running.', {
       method: 'POST',

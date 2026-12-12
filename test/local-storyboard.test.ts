@@ -7,8 +7,9 @@ import {setTimeout} from 'node:timers/promises';
 import {createServer, type ViteDevServer} from 'vite';
 import {studioApi} from '../server/studio-api.ts';
 import {localSettings} from '../src/local-settings.ts';
-import {localStoryboardSchema} from '../src/local-storyboard.ts';
-import {parseRewriteResponse} from '../src/local-topic.ts';
+import {localStoryboardSchema, replaceStoryboardOpening} from '../src/local-storyboard.ts';
+import {parseHookAlternativesResponse, parseRewriteResponse} from '../src/local-topic.ts';
+import {type HookReview, localReviewHookIsStale, localReviewNeedsHookApproval} from '../web/hook-review.ts';
 
 const headers = {'X-Short-Studio': '1', 'Content-Type': 'application/json'};
 
@@ -44,6 +45,56 @@ test('local rewrite responses must contain non-empty bounded JSON text', () => {
   assert.throws(() => parseRewriteResponse('No JSON returned'));
 });
 
+test('local hook alternatives are three distinct validated choices', () => {
+  const hooks = [
+    'What if the brightest part is not the black hole?',
+    'How can a dark object create a glowing ring?',
+    'Where does a black hole get its visible light?',
+  ];
+  assert.deepEqual(parseHookAlternativesResponse(`{"hooks":${JSON.stringify(hooks)}}`), hooks);
+  assert.throws(() => parseHookAlternativesResponse('{"hooks":["One","Two"]}'));
+  assert.throws(() => parseHookAlternativesResponse('{"hooks":["Same","Same","Other"]}'));
+});
+
+test('choosing a hook only changes the opening and detects changed story context', () => {
+  const board = {
+    title: 'Black holes',
+    scenes: [
+      {narration: 'Current opening.', imagePrompt: 'Black hole.'},
+      {narration: 'The gas outside the hole glows.', imagePrompt: 'Glowing disk.'},
+    ],
+  };
+  const opening = 'How does a dark hole make a bright ring?';
+  const updated = replaceStoryboardOpening(board, opening);
+  assert.equal(updated.scenes[0].narration, opening);
+  assert.deepEqual(updated.scenes[1], board.scenes[1]);
+  const review: HookReview = {
+    board: updated,
+    hookAlternatives: [opening, 'Another opening.', 'One more opening.'],
+    hookOriginal: 'Current opening.',
+    hookContext: ['The gas outside the hole glows.'],
+    hookChoice: 0,
+  };
+  assert.equal(localReviewHookIsStale(review), false);
+  assert.equal(localReviewNeedsHookApproval(review), false);
+  assert.equal(localReviewNeedsHookApproval({...review, hookChoice: undefined, board}), true);
+  assert.equal(localReviewHookIsStale({...review, hookChoice: 'current', board}), false);
+  assert.equal(
+    localReviewHookIsStale({
+      ...review,
+      board: {...updated, scenes: [updated.scenes[0], {...updated.scenes[1], narration: 'Changed story.'}]},
+    }),
+    true,
+  );
+  assert.equal(
+    localReviewNeedsHookApproval({
+      ...review,
+      board: {...updated, scenes: [updated.scenes[0], {...updated.scenes[1], narration: 'Changed story.'}]},
+    }),
+    true,
+  );
+});
+
 function serverAddress(server: {address(): unknown}) {
   const address = server.address();
   assert.ok(address && typeof address === 'object' && 'port' in address);
@@ -74,8 +125,13 @@ test('local storyboards can be planned, reviewed, edited and validated before pr
       `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv;
-fs.writeFileSync(process.env.PLAN_PROMPT_PATH, args[args.indexOf('-p') + 1]);
-process.stdout.write(${JSON.stringify(JSON.stringify(board))});
+const prompt = args[args.indexOf('-p') + 1];
+fs.writeFileSync(process.env.PLAN_PROMPT_PATH, prompt);
+if (prompt.includes('exactly three alternative opening sentences')) {
+  process.stdout.write(JSON.stringify({hooks: ['A new opening.', 'Another start.', 'One more hook.']}));
+} else {
+  process.stdout.write(${JSON.stringify(JSON.stringify(board))});
+}
 `,
     );
     await chmod(executable, 0o755);
@@ -144,6 +200,15 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
       await readFile(join(directory, 'prompt.txt'), 'utf8'),
       /State the belief\. Check evidence\./,
     );
+    const hooks = await request('hooks', {
+      narrations: ['Original narration.', 'Story context.'],
+      scriptModel: settings.scriptModel,
+    });
+    assert.equal(hooks.response.status, 200);
+    assert.deepEqual(hooks.body.hooks, ['A new opening.', 'Another start.', 'One more hook.']);
+    const hookPrompt = await readFile(join(directory, 'prompt.txt'), 'utf8');
+    assert.match(hookPrompt, /"Original narration\."/);
+    assert.match(hookPrompt, /"Story context\."/);
 
     const invalid = await request('local', {
       mode: 'prepare',
