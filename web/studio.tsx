@@ -37,8 +37,8 @@ import {
   type DraftScene,
   freshScene,
   type Job,
-  type JobSummary,
   type PaidInput,
+  type StorageReport,
   type StudioDialog,
   secondsFor,
 } from './model.ts';
@@ -90,7 +90,7 @@ export function Studio() {
   const [dialog, setDialog] = useState<StudioDialog>();
   const [paidSelection, setPaidSelection] = useState<PaidSelection>({});
   const [resumeId, setResumeId] = useState<string>();
-  const [outputs, setOutputs] = useState<JobSummary[]>([]);
+  const [storage, setStorage] = useState<StorageReport>();
   const [guideDismissed, setGuideDismissed] = useLocalStorage({
     key: 'short-studio-guide-dismissed',
     defaultValue: false,
@@ -337,7 +337,9 @@ export function Studio() {
   }
 
   async function showHistory() {
-    setOutputs(await getJson<JobSummary[]>('jobs'));
+    const response = await post('storage', local.settings);
+    const report: StorageReport = await response.json();
+    setStorage(report);
     setDialog('outputs');
   }
 
@@ -471,11 +473,27 @@ export function Studio() {
       <HistoryDialog
         opened={dialog === 'outputs'}
         close={closeDialog}
-        outputs={outputs}
+        storage={storage}
         open={(id) => void viewJob(id).catch(report)}
         remove={(id) => void deleteOutput(id).catch(report)}
         busy={busy}
-        clearCache={() => post('cache/clear').then(() => undefined)}
+        clearCache={async (expectedBytes) => {
+          await post('cache/clear', {expectedBytes});
+          setStorage((current) =>
+            current
+              ? {
+                  ...current,
+                  caches: current.caches.map((entry) =>
+                    entry.location === 'output/local-generation-cache' ? {...entry, bytes: 0} : entry,
+                  ),
+                  totals: {
+                    ...current.totals,
+                    cacheBytes: Math.max(0, current.totals.cacheBytes - expectedBytes),
+                  },
+                }
+              : current,
+          );
+        }}
       />
       {dialog === 'paid' && (
         <Suspense fallback={null}>

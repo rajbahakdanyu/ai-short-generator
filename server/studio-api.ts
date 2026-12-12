@@ -7,7 +7,7 @@ import type {Plugin} from 'vite';
 import type {z} from 'zod';
 import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
-import {clearGenerationCache} from '../src/generation-cache.ts';
+import {clearGenerationCache, generationCacheDirectory} from '../src/generation-cache.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
 import {generateHookAlternatives, rewriteSelectedText} from '../src/local-topic.ts';
@@ -34,6 +34,7 @@ import {
   jobDirectory,
   jobStatus,
   listJobs,
+  pathSize,
   readDraft,
   readJob,
   readLocalBoard,
@@ -50,6 +51,7 @@ import {
 } from './pipelines.ts';
 import {
   audioMixRequest,
+  cacheClearRequest,
   hookAlternativesRequest,
   localGenerationRequest,
   localMode,
@@ -61,6 +63,7 @@ import {
   sceneVisualRequest,
   voiceRequest,
 } from './requests.ts';
+import {collectStorageReport} from './storage.ts';
 import {estimateLocalDuration, estimateProviderDurations, localTimingProfile} from './timing.ts';
 import {parseUpload, type Upload, uploadPart} from './uploads.ts';
 
@@ -570,6 +573,8 @@ export function studioApi(): Plugin {
       return json(res, 403, {error: 'Studio request header missing.'});
     if (req.method === 'POST' && path === '/api/studio/diagnostics')
       return json(res, 200, await collectDiagnostics(await readJson(req)));
+    if (req.method === 'POST' && path === '/api/studio/storage')
+      return json(res, 200, await collectStorageReport(await readJson(req), runner.activeId));
     if (req.method === 'POST' && path === '/api/studio/timing-estimate') {
       const input = localTimingRequest.parse(await readJson(req));
       const profile = localTimingProfile(input.settings, input.mode, input.forceRegenerate);
@@ -578,6 +583,12 @@ export function studioApi(): Plugin {
     if (req.method === 'POST' && path === '/api/studio/cache/clear') {
       if (!runner.claim()) return busy(res);
       try {
+        const {expectedBytes} = cacheClearRequest.parse(await readJson(req));
+        if ((await pathSize(generationCacheDirectory())) !== expectedBytes)
+          return json(res, 409, {
+            error:
+              'Reusable generation cache changed since preview. Refresh Generation history and review the cleanup target.',
+          });
         await clearGenerationCache();
         return json(res, 200, {});
       } finally {

@@ -473,19 +473,27 @@ median and observed range, are explicitly not guarantees, and remain unavailable
 until matching history exists. Resuming a job starts a fresh stage-timing record
 and does not count the partial retry as a complete local-generation sample.
 
-| Idea | Work                           | Completion criteria                                                                                                                   |
-| ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |
-| #37  | Cost ledger                    | Attempts, usage reported by providers, and estimates are distinct; missing billing data is never presented as a confirmed cost.       |
-| #39  | Provider activity log          | Redacted stage/provider/model/outcome/timing events help diagnose failures without storing credentials or prompts by default.         |
-| #34  | Timing breakdown and estimates | **Complete:** measured job/stage times and historical estimates match providers, models, settings, and hardware where relevant.       |
-| #40  | Diagnostics wizard             | **Complete:** checks runtime and configured local-generation dependencies with actionable, read-only guidance.                        |
-| #31  | Model manager                  | Models show size, capabilities, provenance, licence, and usage; downloads verify integrity and removal warns about dependencies.      |
-| #32  | Hardware-aware suggestions     | Settings are based on measured capabilities and tested compatibility, with a manual override and clear trade-offs.                    |
-| #33  | Quick-draft mode               | Low-cost drafts are visibly identified; upgrading approved scenes shows what changes and what additional work/cost is required.       |
-| #28  | Job queue                      | Initially preserve one active worker; queued jobs can be reordered/cancelled and survive restart without persisting tab-only secrets. |
-| #29  | Batch topics                   | Imports create reviewable storyboards; batch media generation requires approval and enforces limits at execution time.                |
-| #38  | Storage dashboard              | Measures models, caches, intermediates, and final outputs separately; cleanup previews exact targets and protects referenced assets.  |
+**Completed: #38, storage dashboard.** Generation history separates configured
+model paths, app caches, job intermediates/recovery data, and final video and
+subtitle outputs. It reports app-relative cleanup targets and measured sizes,
+does not follow model-path symlinks, and bounds configured-model scans. Clearing
+the reusable cache checks that its size still matches the reviewed preview;
+deleting a job identifies that exact job directory and its final/intermediate
+sizes. Configured model files and browser-saved projects are not deleted here.
+
+| Idea | Work                           | Completion criteria                                                                                                                    |
+| ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                         |
+| #37  | Cost ledger                    | Attempts, usage reported by providers, and estimates are distinct; missing billing data is never presented as a confirmed cost.        |
+| #39  | Provider activity log          | Redacted stage/provider/model/outcome/timing events help diagnose failures without storing credentials or prompts by default.          |
+| #34  | Timing breakdown and estimates | **Complete:** measured job/stage times and historical estimates match providers, models, settings, and hardware where relevant.        |
+| #40  | Diagnostics wizard             | **Complete:** checks runtime and configured local-generation dependencies with actionable, read-only guidance.                         |
+| #31  | Model manager                  | Models show size, capabilities, provenance, licence, and usage; downloads verify integrity and removal warns about dependencies.       |
+| #32  | Hardware-aware suggestions     | Settings are based on measured capabilities and tested compatibility, with a manual override and clear trade-offs.                     |
+| #33  | Quick-draft mode               | Low-cost drafts are visibly identified; upgrading approved scenes shows what changes and what additional work/cost is required.        |
+| #28  | Job queue                      | Initially preserve one active worker; queued jobs can be reordered/cancelled and survive restart without persisting tab-only secrets.  |
+| #29  | Batch topics                   | Imports create reviewable storyboards; batch media generation requires approval and enforces limits at execution time.                 |
+| #38  | Storage dashboard              | **Complete:** separates model/cache/job storage and previews exact app-managed cleanup targets without deleting model or browser data. |
 
 Choose whether queues persist credentials through an OS keychain or require
 re-entry. Do not expand concurrency until memory limits, cancellation, and

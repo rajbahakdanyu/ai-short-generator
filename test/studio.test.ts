@@ -565,6 +565,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('preflight', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('diagnostics', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('storage', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('timing-estimate', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
@@ -644,6 +645,32 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await mkdir(cacheDirectory, {recursive: true});
     const cacheMarker = join(cacheDirectory, 'marker');
     await writeFile(cacheMarker, 'cache data');
+    const modelPath = join(directory, 'custom-script.gguf');
+    await writeFile(modelPath, 'weights');
+    const storage = await expect('storage', 200, undefined, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({scriptModel: modelPath, format: 'animated'}),
+    });
+    assert.deepEqual(
+      storage.models.find((model: {location: string}) => model.location === 'custom-script.gguf'),
+      {name: 'Script model', location: 'custom-script.gguf', bytes: 7, status: 'ready'},
+    );
+    assert.equal(
+      storage.caches.find((cache: {location: string}) => cache.location === 'output/local-generation-cache')
+        .bytes,
+      10,
+    );
+    assert.equal(
+      storage.totals.finalOutputBytes,
+      storage.jobs.reduce((sum: number, job: {finalBytes: number}) => sum + job.finalBytes, 0),
+    );
+    await expect(
+      'cache/clear',
+      409,
+      'Reusable generation cache changed since preview. Refresh Generation history and review the cleanup target.',
+      {method: 'POST', headers, body: JSON.stringify({expectedBytes: 9})},
+    );
     const unapprovedVisual = await fetch(`${base}/scene-visual`, {
       method: 'POST',
       headers,
@@ -795,7 +822,11 @@ test('Studio API guards requests and shares one generation slot', async () => {
     assert.match(cancelled.error, /Provider calls already submitted may still be charged/);
     const released = await fetch(`${base}/voice`, {method: 'POST', headers, body: '{}'});
     assert.equal(released.status, 400);
-    await expect('cache/clear', 200, undefined, {method: 'POST', headers});
+    await expect('cache/clear', 200, undefined, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({expectedBytes: 10}),
+    });
     await assert.rejects(readFile(cacheMarker), {code: 'ENOENT'});
     await expect(`jobs/${id}`, 200, undefined, {method: 'DELETE', headers});
   } finally {

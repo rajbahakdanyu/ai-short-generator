@@ -205,6 +205,15 @@ test('imports, edits, replaces narration, saves/reopens, and exports without pai
     ]);
     expect(dimensions.trim()).toBe('1080x1920');
     expect(paidRequests).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', {name: 'Generate', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Generation history'}).click({timeout: 10_000});
+    const historyDialog = page.getByRole('dialog', {name: 'Generation history'});
+    await expect(historyDialog.getByText('Storage usage')).toBeVisible();
+    await expect(historyDialog.getByText(/Final video and subtitle outputs:/)).toBeVisible();
+    await historyDialog.getByText('Storage locations').click();
+    await expect(historyDialog.getByText('Reusable local-generation cache')).toBeVisible();
   } catch (problem) {
     try {
       await cleanupJob();

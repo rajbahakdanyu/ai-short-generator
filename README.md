@@ -39,6 +39,8 @@ Local and paid storyboard planning accept optional pasted source passages and li
 
 Choose **Generate → System diagnostics** to check Studio's Node.js, FFmpeg, Remotion browser cache, and the dependencies and model files configured for local generation. Diagnostics only inspect availability; they do not install packages, download models, change settings, or contact paid providers. Review and confirm any suggested setup action yourself before running it.
 
+**Generate → Generation history** shows configured model sizes, caches, job intermediates, and final video/subtitle sizes separately. Deletion confirmations name the exact app-managed folder and its measured size; Studio does not delete configured model files or browser-saved projects and media-library data from this screen.
+
 ### Make an animated developer explainer
 
 Choose **Generate → Local generation → Video format → Animated explainer**. Enter a prompt such as “Explain how a request travels from a browser through a load balancer to a server” and click **Generate MP4**. The local writer plans the narration, diagram labels and connections. Moving shapes show sequences, branching or merging while Kokoro narrates. Each scene is saved as a video clip, so you can reopen the prepared project in Studio.

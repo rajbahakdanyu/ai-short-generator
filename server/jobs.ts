@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {mkdir, readdir, readFile, rm, stat} from 'node:fs/promises';
+import {lstat, mkdir, readdir, readFile, rm, stat} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import type {z} from 'zod';
 import {ifMissing, readOptional, writeJson} from '../src/checkpoint.ts';
@@ -193,17 +193,28 @@ export async function readDraft(id: string, draft: NonNullable<Job['draft']>, lo
 }
 
 /** Job files are replaced atomically while generating, so entries may vanish between listing and stat. */
-async function directorySize(directory: string): Promise<number> {
+export async function directorySize(directory: string): Promise<number> {
+  const info = await lstat(directory).catch(ifMissing(undefined));
+  if (!info?.isDirectory()) return 0;
   const entries = await readdir(directory, {withFileTypes: true}).catch(ifMissing([]));
   const sizes = await Promise.all(
     entries.map(async (entry) => {
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) return directorySize(path);
-      if (!entry.isFile()) return 0;
-      return (await stat(path).catch(ifMissing(undefined)))?.size ?? 0;
+      const info = await lstat(path).catch(ifMissing(undefined));
+      if (!info) return 0;
+      if (info.isDirectory()) return directorySize(path);
+      return info.isFile() ? info.size : 0;
     }),
   );
   return sizes.reduce((sum, bytes) => sum + bytes, 0);
+}
+
+export async function pathSize(path: string): Promise<number> {
+  const info = await lstat(path).catch(ifMissing(undefined));
+  if (!info) return 0;
+  if (info.isFile()) return info.size;
+  if (!info.isDirectory()) return 0;
+  return directorySize(path);
 }
 
 export async function listJobs(active?: string) {
@@ -214,11 +225,20 @@ export async function listJobs(active?: string) {
     if (!dir.isDirectory() || !dir.name.startsWith('studio-') || !idPattern.test(id)) continue;
     const job = await readJob(id);
     if (!job) continue;
+    const bytes = await directorySize(jobDirectory(id));
+    const finalBytes = (
+      await Promise.all(
+        ['short.mp4', 'short.srt', 'short.vtt'].map((filename) => pathSize(join(jobDirectory(id), filename))),
+      )
+    ).reduce((sum, size) => sum + size, 0);
     jobs.push({
       id,
+      target: `output/studio-${id}`,
       startedAt: job.startedAt,
       phase: id === active ? 'Running' : job.phase,
-      bytes: await directorySize(jobDirectory(id)),
+      bytes,
+      finalBytes,
+      intermediateBytes: Math.max(0, bytes - finalBytes),
     });
   }
   return jobs.sort((a, b) => b.startedAt - a.startedAt);

@@ -108,7 +108,31 @@ export type Job = {
   estimatedRates?: {script: number; visual: number; voice: number};
   confirmedSpend?: null;
 };
-export type JobSummary = {id: string; startedAt: number; phase: string; bytes: number};
+export type JobSummary = {
+  id: string;
+  target: string;
+  startedAt: number;
+  phase: string;
+  bytes: number;
+  finalBytes: number;
+  intermediateBytes: number;
+};
+export type StorageReport = {
+  models: {
+    name: string;
+    location: string;
+    bytes: number;
+    status: 'ready' | 'missing' | 'symlink' | 'too-large';
+  }[];
+  caches: {name: string; location: string; bytes: number}[];
+  jobs: JobSummary[];
+  totals: {
+    modelsBytes: number;
+    cacheBytes: number;
+    intermediateBytes: number;
+    finalOutputBytes: number;
+  };
+};
 export type StudioDialog =
   | 'local'
   | 'local-review'
