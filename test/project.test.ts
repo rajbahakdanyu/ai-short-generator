@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {defaultBrandPalette} from '../src/branding.ts';
+import {exportQualitySchema, resolveExportQuality} from '../src/export-quality.ts';
 import {captionIssue, projectSchema, storyboardSchema} from '../src/project.ts';
 import {downloadAsset} from '../src/providers/asset-download.ts';
 import {paidProviders} from '../src/providers/config.ts';
@@ -29,6 +30,14 @@ const scene = {
   frames: 60,
   captions: [{text: 'Hello world.', start: 0, end: 2}],
 } as const;
+
+test('export quality presets keep aspect ratio and custom settings reject unsupported values', () => {
+  const {width, height, crf} = resolveExportQuality('landscape', {preset: 'compact'});
+  assert.deepEqual({width, height, crf}, {width: 960, height: 540, crf: 26});
+  assert.equal(resolveExportQuality('square', {preset: 'high'}).crf, 14);
+  assert.equal(exportQualitySchema.safeParse({preset: 'custom', resolution: 721, crf: 18}).success, false);
+  assert.equal(exportQualitySchema.safeParse({preset: 'custom', resolution: 720, crf: 33}).success, false);
+});
 
 test('unversioned prepared projects preserve editable metadata when saved again', () => {
   const input = {title: 'Demo', scenes: [scene], music: 'music.wav', musicVolume: 0.21};

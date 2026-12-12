@@ -1,6 +1,7 @@
 import type {AudioMix} from '../src/audio-mix.ts';
 import type {ProjectBranding} from '../src/branding.ts';
 import type {CaptionStyle} from '../src/caption-style.ts';
+import type {ExportQuality} from '../src/export-quality.ts';
 import type {KokoroVoice} from '../src/kokoro-voices.ts';
 import type {CameraMotion, Scene, SceneTransition} from '../src/project.ts';
 import type {Pronunciation} from '../src/pronunciation.ts';
@@ -35,6 +36,7 @@ export type DraftScene = {
 export type Draft = {
   title: string;
   aspectRatio?: AspectRatio;
+  exportQuality?: ExportQuality;
   scenes: DraftScene[];
   music?: Asset;
   musicVolume?: number;

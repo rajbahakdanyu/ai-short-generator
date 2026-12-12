@@ -3,6 +3,7 @@ import {audioMixSchema} from './audio-mix.ts';
 import {projectBrandingSchema, storyboardBrandingSchema} from './branding.ts';
 import {captionStyleSchema} from './caption-style.ts';
 import {diagramSchema} from './diagram.tsx';
+import {exportQualitySchema} from './export-quality.ts';
 import {kokoroVoices} from './kokoro-voices.ts';
 import {pronunciationsSchema} from './pronunciation.ts';
 import {aspectRatioSchema, defaultAspectRatio, totalFramesFor} from './scene-layout.ts';
@@ -131,6 +132,7 @@ export const storyboardSchema = z.object({
   version: projectVersion,
   title: projectTitle,
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
+  exportQuality: exportQualitySchema.optional(),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
   audioMix: audioMixSchema.optional(),
@@ -166,6 +168,7 @@ export const projectSchema = z
     version: projectVersion,
     title: projectTitle,
     aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
+    exportQuality: exportQualitySchema.optional(),
     showCaptions: z.boolean().optional(),
     captionStyle: captionStyleSchema.optional(),
     audioMix: audioMixSchema.optional(),

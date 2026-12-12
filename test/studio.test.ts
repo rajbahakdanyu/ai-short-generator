@@ -209,11 +209,13 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     };
     const exportForm = new FormData();
     const audioMix = {enabled: true, narrationVolume: 0.6, duckMusic: true};
+    const exportQuality = {preset: 'custom', resolution: 720, crf: 24};
     exportForm.set(
       'storyboard',
       JSON.stringify({
         title: 'Round trip',
         aspectRatio: 'square',
+        exportQuality,
         musicVolume: 0.25,
         showCaptions: false,
         captionStyle,
@@ -263,6 +265,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       transition: {type: 'crossfade', durationFrames: 12},
     });
     assert.equal(draft.aspectRatio, 'square');
+    assert.deepEqual(draft.exportQuality, exportQuality);
     assert.equal(draft.musicVolume, 0.25);
     assert.equal(draft.showCaptions, false);
     assert.deepEqual(draft.captionStyle, captionStyle);
@@ -270,6 +273,20 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.deepEqual(draft.pronunciations, pronunciations);
     assert.equal(result.hasCaptions, true);
     const exportedDirectory = join(directory, 'output', `studio-${exported.id}`);
+    const exportedVideo = join(exportedDirectory, 'short.mp4');
+    const {stdout: videoMetadata} = await run('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=codec_name,width,height,pix_fmt',
+      '-of',
+      'csv=p=0',
+      exportedVideo,
+    ]);
+    assert.equal(videoMetadata.trim(), 'h264,720,720,yuv420p');
+    assert.match((await readFile(exportedVideo)).toString('latin1'), /\bcrf=24\.0\b/);
     const mixForm = new FormData();
     mixForm.set('request', JSON.stringify({scenes: [{frames: 36}], audioMix, musicVolume: 0.25}));
     mixForm.set('voice-0', new Blob([wav], {type: 'audio/wav'}), 'voice.wav');
@@ -343,7 +360,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         '-ss',
         '0.3',
         '-vf',
-        'crop=700:500:190:500',
+        'crop=464:332:126:332',
         '-frames:v',
         '1',
         frame,

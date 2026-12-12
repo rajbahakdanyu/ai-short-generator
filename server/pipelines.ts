@@ -166,6 +166,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   const {
     title,
     aspectRatio,
+    exportQuality,
     scenes,
     musicVolume,
     showCaptions,
@@ -213,7 +214,17 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   await writeFile(
     storyboard,
     `${JSON.stringify(
-      {title, aspectRatio, scenes: source, showCaptions, captionStyle, audioMix, branding, pronunciations},
+      {
+        title,
+        aspectRatio,
+        exportQuality,
+        scenes: source,
+        showCaptions,
+        captionStyle,
+        audioMix,
+        branding,
+        pronunciations,
+      },
       null,
       2,
     )}\n`,

@@ -13,6 +13,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
   const {
     title,
     aspectRatio,
+    exportQuality,
     scenes,
     music,
     musicVolume,
@@ -27,6 +28,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
   return {
     title,
     aspectRatio,
+    exportQuality,
     scenes: await Promise.all(
       scenes.map(async (scene, index) => ({
         ...namedScene(scene.narration, index),
@@ -68,6 +70,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
   const {
     title,
     aspectRatio,
+    exportQuality,
     scenes,
     music,
     musicVolume,
@@ -83,6 +86,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
   return {
     title,
     aspectRatio,
+    exportQuality,
     scenes: await Promise.all(
       scenes.map(async (scene, index) => {
         const [media, voice] = await Promise.all([

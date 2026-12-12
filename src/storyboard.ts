@@ -200,6 +200,7 @@ export async function buildStoryboard(
   return {
     title: board.title,
     aspectRatio: board.aspectRatio,
+    exportQuality: board.exportQuality,
     scenes,
     showCaptions: board.showCaptions,
     captionStyle: board.captionStyle,

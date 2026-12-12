@@ -291,6 +291,11 @@ an intensity setting. The same frame-based transform drives preview and export,
 and validated settings survive project/storyboard imports and export requests.
 Rendered tests cover custom and no-motion behavior at all three output ratios.
 
+**Completed: #24, export quality presets.** Compact, Standard, High quality,
+and Custom expose output dimensions and H.264 CRF. Settings survive project
+and draft round trips, keep the chosen aspect ratio, and do not affect timing.
+The Studio export test checks actual MP4 dimensions, codec, and CRF.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |

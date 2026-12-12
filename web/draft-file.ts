@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {audioMixSchema} from '../src/audio-mix.ts';
 import {exportBrandingSchema} from '../src/branding.ts';
 import {captionStyleSchema} from '../src/caption-style.ts';
+import {exportQualitySchema} from '../src/export-quality.ts';
 import {
   cameraMotionSchema,
   kokoroVoiceSchema,
@@ -28,6 +29,7 @@ const draftFile = z.object({
   version: projectVersion,
   title: z.string().max(200),
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
+  exportQuality: exportQualitySchema.optional(),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
   audioMix: audioMixSchema.optional(),
@@ -115,6 +117,7 @@ export async function openDraftFile(file: File): Promise<Draft> {
     scenes,
     title,
     aspectRatio,
+    exportQuality,
     music,
     musicVolume,
     showCaptions,
@@ -145,6 +148,7 @@ export async function openDraftFile(file: File): Promise<Draft> {
   return {
     title,
     aspectRatio,
+    exportQuality,
     scenes: items,
     music: await decode(music, ['audio']),
     musicVolume,

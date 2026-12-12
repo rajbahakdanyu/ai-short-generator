@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {audioMixSchema} from '../src/audio-mix.ts';
 import {exportBrandingSchema} from '../src/branding.ts';
 import {captionStyleSchema} from '../src/caption-style.ts';
+import {exportQualitySchema} from '../src/export-quality.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {localTopic} from '../src/local-topic.ts';
 import {paidBoardSchema} from '../src/paid.ts';
@@ -24,6 +25,7 @@ import {idPattern} from './jobs.ts';
 export const exportRequest = z.object({
   title: projectTitle,
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
+  exportQuality: exportQualitySchema.optional(),
   musicVolume: z.number().min(0).max(1).optional(),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),

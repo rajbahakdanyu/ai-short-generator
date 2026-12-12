@@ -6,6 +6,7 @@ import {aspectRatioSchema, defaultAspectRatio} from '../../src/scene-layout.ts';
 import {type Asset, type Draft, type DraftScene, sceneNumber, secondsFor} from '../model.ts';
 import {AudioMixSettings} from './audio-mix-settings.tsx';
 import {CaptionSettings} from './caption-settings.tsx';
+import {ExportQualitySettings} from './export-quality-settings.tsx';
 import {Thumbnail} from './preview.tsx';
 import {PronunciationSettings} from './pronunciation-settings.tsx';
 
@@ -174,6 +175,11 @@ export function ScenePanel({
           const parsed = aspectRatioSchema.safeParse(value);
           if (parsed.success) setDraft((current) => ({...current, aspectRatio: parsed.data}));
         }}
+      />
+      <ExportQualitySettings
+        aspectRatio={draft.aspectRatio}
+        value={draft.exportQuality}
+        change={(exportQuality) => setDraft((current) => ({...current, exportQuality}))}
       />
       <CaptionSettings
         value={draft.captionStyle}

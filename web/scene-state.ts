@@ -38,6 +38,7 @@ export function exportStoryboard(draft: Draft) {
   return {
     title: draft.title,
     aspectRatio: draft.aspectRatio,
+    exportQuality: draft.exportQuality,
     musicVolume: draft.musicVolume,
     showCaptions: draft.showCaptions,
     captionStyle: draft.captionStyle,

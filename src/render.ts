@@ -8,6 +8,7 @@ import {bundle} from '@remotion/bundler';
 import {makeCancelSignal, renderMedia, selectComposition} from '@remotion/renderer';
 import {writeAtomic} from './checkpoint.ts';
 import type {Diagram} from './diagram.tsx';
+import {resolveExportQuality} from './export-quality.ts';
 import {mixAudio} from './mix-audio.ts';
 import {projectSchema} from './project.ts';
 import {subtitleText} from './subtitles.ts';
@@ -19,6 +20,7 @@ const compositionSources = [
   'audio-mix.ts',
   'branding.ts',
   'scene-layout.ts',
+  'export-quality.ts',
   'caption-style.ts',
   'pronunciation.ts',
   'project.ts',
@@ -76,6 +78,7 @@ export async function renderShort(
 ) {
   signal?.throwIfAborted();
   const project = projectSchema.parse(JSON.parse(await readFile(join(directory, 'project.json'), 'utf8')));
+  const {scale, crf} = resolveExportQuality(project.aspectRatio, project.exportQuality);
   const mixedAudio = project.audioMix?.enabled ? `mix-${randomUUID()}.wav` : undefined;
   const inputProps = {...project, mixedAudio};
   const srt = subtitleText(inputProps.scenes, 'srt');
@@ -111,6 +114,8 @@ export async function renderShort(
       serveUrl,
       inputProps,
       codec: 'h264',
+      scale,
+      crf,
       offthreadVideoCacheSizeInBytes: 256 * 1024 * 1024,
       offthreadVideoThreads: 2,
       audioCodec: 'aac',
