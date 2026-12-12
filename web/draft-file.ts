@@ -38,6 +38,8 @@ const draftFile = z.object({
         videoEnd: z.number().positive().max(120).optional(),
         videoSpeed: z.number().min(0.25).max(4).optional(),
         videoPlayback: z.enum(['loop', 'freeze']).optional(),
+        focalX: z.number().min(0).max(100).optional(),
+        focalY: z.number().min(0).max(100).optional(),
         seconds: z.number().positive().max(120).optional(),
         frames: sceneFrames.optional(),
         captions: z

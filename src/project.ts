@@ -51,6 +51,18 @@ const videoSettings = {
   videoSpeed: z.number().min(0.25).max(4).optional(),
   videoPlayback: videoPlaybackSchema.optional(),
 };
+const sceneFraming = {
+  focalX: z.number().min(0).max(100).optional(),
+  focalY: z.number().min(0).max(100).optional(),
+};
+
+function validateSceneFraming(
+  scene: {image?: string; video?: string; focalX?: number; focalY?: number},
+  ctx: z.RefinementCtx,
+) {
+  if (!scene.image && !scene.video && (scene.focalX !== undefined || scene.focalY !== undefined))
+    ctx.addIssue({code: 'custom', path: ['focalX'], message: 'A focal point requires a visual.'});
+}
 
 function validateVideoSettings(
   scene: {
@@ -94,6 +106,7 @@ export const storyboardSchema = z.object({
           image: localPath.optional(),
           video: localPath.optional(),
           ...videoSettings,
+          ...sceneFraming,
           audio: audioFilename.optional(),
           frames: sceneFrames.optional(),
           captions: sceneCaptions.optional(),
@@ -102,6 +115,7 @@ export const storyboardSchema = z.object({
           if (scene.image && scene.video)
             ctx.addIssue({code: 'custom', path: ['video'], message: 'Choose one visual.'});
           validateVideoSettings(scene, ctx);
+          validateSceneFraming(scene, ctx);
         }),
     )
     .min(1)
@@ -133,6 +147,7 @@ export const projectSchema = z
               .regex(/^scene-\d+\.mp4$/)
               .optional(),
             ...videoSettings,
+            ...sceneFraming,
             diagram: diagramSchema.optional(),
             audio: audioFilename,
             frames: sceneFrames,
@@ -142,6 +157,7 @@ export const projectSchema = z
             if (scene.image && scene.video)
               ctx.addIssue({code: 'custom', path: ['video'], message: 'Choose one visual.'});
             validateVideoSettings(scene, ctx);
+            validateSceneFraming(scene, ctx);
             scene.captions.forEach((_, index) => {
               const message = captionIssue(scene.captions, index, scene.frames);
               if (message) ctx.addIssue({code: 'custom', path: ['captions', index], message});

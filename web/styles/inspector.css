@@ -95,6 +95,18 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+.crop-edit-points {
+  display: grid;
+  gap: 8px;
+}
+.crop-edit-points > :where(div):not(.field-title) {
+  display: grid;
+  gap: 3px;
+}
+.crop-edit-points > :where(div):not(.field-title) > :where(span) {
+  color: var(--muted);
+  font-size: 10px;
+}
 .narration-actions {
   margin-top: 8px;
   display: flex;

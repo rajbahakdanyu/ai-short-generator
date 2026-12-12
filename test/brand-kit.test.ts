@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {copyFile, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -33,7 +33,7 @@ async function frameHash(path: string, seconds: number, output: string, crop = '
     .digest('hex');
 }
 
-test('brand cards and canvas ratios render without changing scene duration', async () => {
+test('brand cards, canvas ratios, and focal points render correctly', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'brand-kit-test-'));
   const assets = join(directory, 'assets');
   try {
@@ -168,6 +168,39 @@ test('brand cards and canvas ratios render without changing scene duration', asy
       squareVideo,
     ]);
     assert.equal(dimensions.trim(), '1080x1080');
+
+    await run('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=red:s=640x240',
+      '-vf',
+      'drawbox=x=320:y=0:w=320:h=240:color=blue:t=fill',
+      '-frames:v',
+      '1',
+      '-update',
+      '1',
+      join(assets, 'scene-1.jpg'),
+    ]);
+    await copyFile(join(assets, 'scene-1.jpg'), join(assets, 'scene-2.jpg'));
+    await copyFile(join(assets, 'scene-1.wav'), join(assets, 'scene-2.wav'));
+    for (const aspectRatio of ['portrait', 'square', 'landscape'] as const) {
+      await writeJson(join(directory, 'project.json'), {
+        title: project.title,
+        aspectRatio,
+        scenes: [
+          {...project.scenes[0], image: 'scene-1.jpg', audio: 'scene-1.wav', focalX: 0},
+          {...project.scenes[0], image: 'scene-2.jpg', audio: 'scene-2.wav', focalX: 100},
+        ],
+      });
+      const video = await renderShort(directory);
+      const leftFocal = await frameHash(video, 0.5, join(directory, `${aspectRatio}-left.rgb`));
+      const rightFocal = await frameHash(video, 3.5, join(directory, `${aspectRatio}-right.rgb`));
+      assert.notEqual(leftFocal, rightFocal, `${aspectRatio} export ignored its focal point`);
+    }
   } finally {
     await rm(directory, {recursive: true, force: true});
   }

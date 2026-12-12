@@ -24,6 +24,8 @@ export type DraftScene = {
   videoEnd?: number;
   videoSpeed?: number;
   videoPlayback?: 'loop' | 'freeze';
+  focalX?: number;
+  focalY?: number;
   sources?: string;
   voiceOutdated?: boolean;
   captions?: Scene['captions'];

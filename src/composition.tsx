@@ -85,7 +85,12 @@ function VideoVisual({
       trimBefore={Math.round(videoStart * FPS)}
       durationInFrames={trimFrames}
       playbackRate={videoSpeed}
-      style={{width: '100%', height: '100%', objectFit: 'cover'}}
+      style={{
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover',
+        objectPosition: `${scene.focalX ?? 50}% ${scene.focalY ?? 50}%`,
+      }}
     />
   );
   const playback = scene.videoPlayback ?? 'loop';
@@ -170,7 +175,15 @@ function Slide({
       ) : (
         <AbsoluteFill style={{transform: `translateX(${translate}px) scale(${scale})`}}>
           {scene.image ? (
-            <Img src={asset(scene.image)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+            <Img
+              src={asset(scene.image)}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: `${scene.focalX ?? 50}% ${scene.focalY ?? 50}%`,
+              }}
+            />
           ) : (
             <AbsoluteFill
               style={{

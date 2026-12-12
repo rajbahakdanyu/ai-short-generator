@@ -219,7 +219,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         captionStyle,
         audioMix,
         pronunciations,
-        scenes: [{...manifest.scenes[0], kind: 'image', frames: 36}],
+        scenes: [{...manifest.scenes[0], kind: 'image', frames: 36, focalX: 15, focalY: 82}],
       }),
     );
     exportForm.set('visual-0', new Blob([image], {type: 'image/jpeg'}), 'scene.jpg');
@@ -234,7 +234,12 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(result.hasVideo, true);
     assert.equal(result.hasDraft, true);
     const draft = (await request(`jobs/${exported.id}/draft`)).manifest;
-    assert.deepEqual(draft.scenes[0], {...manifest.scenes[0], frames: 36});
+    assert.deepEqual(draft.scenes[0], {
+      ...manifest.scenes[0],
+      frames: 36,
+      focalX: 15,
+      focalY: 82,
+    });
     assert.equal(draft.aspectRatio, 'square');
     assert.equal(draft.musicVolume, 0.25);
     assert.equal(draft.showCaptions, false);

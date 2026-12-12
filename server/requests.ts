@@ -38,6 +38,8 @@ export const exportRequest = z.object({
         videoEnd: z.number().positive().max(120).optional(),
         videoSpeed: z.number().min(0.25).max(4).optional(),
         videoPlayback: videoPlaybackSchema.optional(),
+        focalX: z.number().min(0).max(100).optional(),
+        focalY: z.number().min(0).max(100).optional(),
       }),
     )
     .min(1)

@@ -159,12 +159,16 @@ test('brand logos survive prepared-project and storyboard folder imports', async
       title: 'Branded',
       aspectRatio: 'square',
       branding: {...branding, logo: 'brand-logo.png'},
-      scenes: [{name: 'Opening', narration: 'Hello', image: 'scene-1.jpg'}],
+      scenes: [{name: 'Opening', narration: 'Hello', image: 'scene-1.jpg', focalX: 21, focalY: 72}],
     },
     'brand-logo.png',
   );
   assert.equal(board.branding?.logo?.name, 'brand-logo.png');
   assert.equal(board.aspectRatio, 'square');
+  assert.deepEqual(
+    {focalX: board.scenes[0].focalX, focalY: board.scenes[0].focalY},
+    {focalX: 21, focalY: 72},
+  );
 });
 
 test('video edit settings survive export requests and prepared project imports', async () => {
@@ -230,6 +234,53 @@ test('aspect ratios validate and prepared project settings preserve the selected
     storyboardSchema.parse({title: 'Demo', scenes: [{narration: 'Hello'}]}).aspectRatio,
     'portrait',
   );
+});
+
+test('scene focal points persist through exports and reject invalid framing', async () => {
+  const focalPoint = {focalX: 15, focalY: 82};
+  const draft = {
+    title: 'Framing',
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Opening',
+        narration: 'A framed scene.',
+        media: {kind: 'image' as const, name: 'scene.jpg', source: new Blob(['image'])},
+        ...focalPoint,
+      },
+    ],
+  };
+  const request = exportStoryboard(draft);
+  assert.deepEqual({focalX: request.scenes[0].focalX, focalY: request.scenes[0].focalY}, focalPoint);
+  const project = projectSchema.parse({title: 'Framing', scenes: [{...scene, ...focalPoint}]});
+  assert.deepEqual({focalX: project.scenes[0].focalX, focalY: project.scenes[0].focalY}, focalPoint);
+  const storyboard = storyboardSchema.parse({
+    title: 'Framing',
+    scenes: [{narration: 'A framed scene.', image: 'scene.jpg', ...focalPoint}],
+  });
+  assert.deepEqual({focalX: storyboard.scenes[0].focalX, focalY: storyboard.scenes[0].focalY}, focalPoint);
+  assert.equal(projectSchema.safeParse({title: 'Framing', scenes: [{...scene, focalX: 101}]}).success, false);
+  assert.equal(
+    projectSchema.safeParse({
+      title: 'Framing',
+      scenes: [{...scene, image: undefined, focalX: focalPoint.focalX}],
+    }).success,
+    false,
+  );
+
+  const manifest = {
+    title: 'Framing',
+    scenes: [{...scene, ...focalPoint}],
+  };
+  const files = [
+    new File([JSON.stringify(manifest)], 'project.json'),
+    new File(['image'], 'scene-1.jpg'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.deepEqual({focalX: imported.scenes[0].focalX, focalY: imported.scenes[0].focalY}, focalPoint);
 });
 
 test('legacy prepared-project and storyboard fixtures remain importable', async () => {

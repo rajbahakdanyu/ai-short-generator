@@ -278,6 +278,13 @@ preview player and Remotion export, while legacy projects default to portrait.
 Browser checks verified all three preview shapes and persistence; rendered
 output metadata verifies square exports at 1080x1080.
 
+**Completed: #7, crop/focal-point editing.** Each scene can save a horizontal
+and vertical focal point, shared by preview and export for images and video.
+Controls reset cleanly to centered framing, and replacing a visual clears its
+crop. Schema/import/export tests cover valid and invalid ranges; rendered
+fixtures verify that changing the focal point preserves different subjects at
+portrait, square, and landscape ratios.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |

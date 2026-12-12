@@ -60,6 +60,8 @@ export function exportStoryboard(draft: Draft) {
       videoEnd: scene.videoEnd,
       videoSpeed: scene.videoSpeed,
       videoPlayback: scene.videoPlayback,
+      focalX: scene.focalX,
+      focalY: scene.focalY,
       kind: scene.media?.kind,
       ...exportSceneTiming(scene),
       imagePrompt: scene.imagePrompt,

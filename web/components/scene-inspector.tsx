@@ -8,6 +8,7 @@ import {
   NumberInput,
   PasswordInput,
   Select,
+  Slider,
   Textarea,
   TextInput,
 } from '@mantine/core';
@@ -138,6 +139,8 @@ function VisualField({
       videoEnd: undefined,
       videoSpeed: undefined,
       videoPlayback: undefined,
+      focalX: undefined,
+      focalY: undefined,
     });
   }
 
@@ -204,6 +207,46 @@ function VisualField({
           event.target.value = '';
         }}
       />
+      {scene.media && (
+        <div className="crop-edit-points">
+          <div className="field-title">
+            <span>Crop focal point</span>
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              color="gray"
+              disabled={scene.focalX === undefined && scene.focalY === undefined}
+              onClick={() => patch({focalX: undefined, focalY: undefined})}
+            >
+              Center
+            </Button>
+          </div>
+          <div>
+            <span>Horizontal: {scene.focalX ?? 50}%</span>
+            <Slider
+              thumbLabel="Horizontal crop focal point"
+              thumbValueText={(value) => `${value}%`}
+              min={0}
+              max={100}
+              step={1}
+              value={scene.focalX ?? 50}
+              onChange={(focalX) => patch({focalX})}
+            />
+          </div>
+          <div>
+            <span>Vertical: {scene.focalY ?? 50}%</span>
+            <Slider
+              thumbLabel="Vertical crop focal point"
+              thumbValueText={(value) => `${value}%`}
+              min={0}
+              max={100}
+              step={1}
+              value={scene.focalY ?? 50}
+              onChange={(focalY) => patch({focalY})}
+            />
+          </div>
+        </div>
+      )}
       {scene.media?.kind === 'video' &&
         (clipDuration === undefined ? (
           <p className="modal-note" role="status">
