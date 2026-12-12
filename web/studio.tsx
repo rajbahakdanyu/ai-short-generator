@@ -1,7 +1,7 @@
 import {Alert} from '@mantine/core';
 import {useLocalStorage} from '@mantine/hooks';
 import type {PlayerRef} from '@remotion/player';
-import {lazy, Suspense, useRef, useState} from 'react';
+import {lazy, Suspense, useCallback, useRef, useState} from 'react';
 import {errorMessage} from '../src/errors.ts';
 import {defaultKokoroVoice, kokoroVoices} from '../src/kokoro-voices.ts';
 import {maxScenes} from '../src/project.ts';
@@ -9,6 +9,7 @@ import {applyPronunciations} from '../src/pronunciation.ts';
 import type {PaidSelection} from '../src/providers/catalog.ts';
 import {exportForm, getJson, paidBody, post, remove, startJob} from './api.ts';
 import {audioDuration, sampleDraft} from './assets.ts';
+import {useBrandKits} from './brand-kit-state.ts';
 import {Preview} from './components/preview.tsx';
 import {ProjectHeader, WelcomePanel} from './components/project-header.tsx';
 import {SceneInspector} from './components/scene-inspector.tsx';
@@ -41,9 +42,12 @@ import {
   secondsFor,
 } from './model.ts';
 import {clearSceneVersions} from './scene-history.ts';
-import {exportIssue, newRecording, patchSceneWithInvalidation} from './scene-state.ts';
+import {applyBrandKit, exportIssue, newRecording, patchSceneWithInvalidation} from './scene-state.ts';
 
 const PaidDialog = lazy(async () => ({default: (await import('./dialogs/paid-dialog.tsx')).PaidDialog}));
+const BrandKitDialog = lazy(async () => ({
+  default: (await import('./dialogs/brand-kit-dialog.tsx')).BrandKitDialog,
+}));
 
 export function Studio() {
   const {draft, setDraft, hydrated, saveError, canUndo, canRedo, undo, redo} = useDraft();
@@ -62,6 +66,8 @@ export function Studio() {
     defaultValue: false,
     getInitialValueInEffect: false,
   });
+  const report = useCallback((problem: unknown) => setError(errorMessage(problem)), []);
+  const brandKits = useBrandKits(report);
   const {job, setJob, running, pollError} = useStudioJobs();
   const generationBusy = running || !!voiceScene || !!visualScene;
   const busy = generationBusy || mixing;
@@ -75,8 +81,9 @@ export function Studio() {
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const issue = exportIssue(draft);
-  const report = (problem: unknown) => setError(errorMessage(problem));
   const closeDialog = () => setDialog(undefined);
+  const applyKit = (branding: Draft['branding'], captionStyle: Draft['captionStyle']) =>
+    setDraft((current) => applyBrandKit(current, branding, captionStyle));
 
   function patchScene(id: string, patch: Partial<DraftScene>) {
     setDraft((current) => ({
@@ -294,6 +301,7 @@ export function Studio() {
         openLocal={local.open}
         openPaid={() => openPaid()}
         openHistory={() => void showHistory().catch(report)}
+        openBrandKits={() => setDialog('brand-kits')}
         showGuide={() => {
           setGuideDismissed(false);
           window.scrollTo(0, 0);
@@ -346,6 +354,8 @@ export function Studio() {
               musicVolume={draft.musicVolume}
               showCaptions={draft.showCaptions}
               captionStyle={draft.captionStyle}
+              branding={draft.branding}
+              title={draft.title}
               audioMix={draft.audioMix}
               generationBusy={generationBusy}
               onMixing={setMixing}
@@ -404,6 +414,22 @@ export function Studio() {
             opened
             close={closeDialog}
             submit={(input, track) => void startPaid(input, track)}
+          />
+        </Suspense>
+      )}
+      {dialog === 'brand-kits' && (
+        <Suspense fallback={null}>
+          <BrandKitDialog
+            opened
+            close={closeDialog}
+            draft={draft}
+            kits={brandKits.kits}
+            loading={brandKits.loading}
+            saveKit={async (kit) => {
+              await brandKits.save(kit);
+            }}
+            removeKit={brandKits.remove}
+            apply={applyKit}
           />
         </Suspense>
       )}

@@ -3,6 +3,7 @@ import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
+import {defaultBrandPalette} from '../src/branding.ts';
 import {captionIssue, projectSchema, storyboardSchema} from '../src/project.ts';
 import {downloadAsset} from '../src/providers/asset-download.ts';
 import {paidProviders} from '../src/providers/config.ts';
@@ -10,6 +11,7 @@ import {readProviderBytes} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
 import {importFolder} from '../web/project-import.ts';
 import {
+  applyBrandKit,
   exportSceneTiming,
   exportStoryboard,
   newRecording,
@@ -62,6 +64,101 @@ test('video trim and playback settings persist and reject invalid ranges', () =>
     {...scene, videoStart: 0.5},
   ])
     assert.equal(projectSchema.safeParse({title: 'Demo', scenes: [invalid]}).success, false);
+});
+
+test('brand settings validate, persist, export without local paths, and apply without changing scenes', () => {
+  const branding = {
+    name: 'Northstar',
+    palette: defaultBrandPalette,
+    logo: 'brand-logo.png',
+    titleCard: {enabled: true, title: 'Northstar'},
+    endCard: {enabled: false},
+  };
+  const project = projectSchema.parse({title: 'Demo', branding, scenes: [scene]});
+  assert.deepEqual(project.branding, branding);
+  assert.equal(
+    projectSchema.safeParse({
+      title: 'Demo',
+      branding: {...branding, palette: {...defaultBrandPalette, primary: 'not-a-colour'}},
+      scenes: [scene],
+    }).success,
+    false,
+  );
+  assert.equal(
+    projectSchema.safeParse({title: 'Demo', branding: {...branding, logo: '../logo.png'}, scenes: [scene]})
+      .success,
+    false,
+  );
+
+  const draft = {
+    title: 'Demo',
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Scene',
+        narration: 'Hello',
+        media: {kind: 'image' as const, name: 'scene.jpg', source: new Blob(['image'])},
+      },
+    ],
+    branding: {
+      ...branding,
+      logo: {kind: 'image' as const, name: 'brand.png', source: new Blob(['logo'])},
+    },
+  };
+  const exported = exportStoryboard(draft);
+  assert.deepEqual(exported.branding, {
+    name: branding.name,
+    palette: branding.palette,
+    titleCard: branding.titleCard,
+    endCard: branding.endCard,
+  });
+  const applied = applyBrandKit(draft, draft.branding, {preset: 'documentary'});
+  assert.equal(applied.scenes, draft.scenes);
+  assert.notEqual(applied.branding, draft.branding);
+  assert.deepEqual(applied.captionStyle, {preset: 'documentary'});
+});
+
+test('brand logos survive prepared-project and storyboard folder imports', async () => {
+  const branding = {
+    name: 'Northstar',
+    palette: defaultBrandPalette,
+    titleCard: {enabled: true, title: 'Northstar'},
+  };
+  async function importWithLogo(
+    manifestName: 'project.json' | 'storyboard.json',
+    manifest: unknown,
+    logoPath: string,
+  ) {
+    const files = [new File([JSON.stringify(manifest)], manifestName)];
+    Object.defineProperty(files[0], 'webkitRelativePath', {value: `brand/${manifestName}`});
+    const sceneAssets =
+      manifestName === 'project.json' ? ['assets/scene-1.jpg', 'assets/scene-1.wav'] : ['scene-1.jpg'];
+    for (const name of [...sceneAssets, logoPath]) {
+      const file = new File([name], name.split('/').at(-1) ?? 'asset');
+      Object.defineProperty(file, 'webkitRelativePath', {value: `brand/${name}`});
+      files.push(file);
+    }
+    return importFolder(files);
+  }
+
+  const project = await importWithLogo(
+    'project.json',
+    {title: 'Branded', branding: {...branding, logo: 'brand-logo.png'}, scenes: [scene]},
+    'assets/brand-logo.png',
+  );
+  assert.deepEqual(project.branding?.palette, defaultBrandPalette);
+  assert.equal(project.branding?.logo?.name, 'brand-logo.png');
+
+  const board = await importWithLogo(
+    'storyboard.json',
+    {
+      title: 'Branded',
+      branding: {...branding, logo: 'brand-logo.png'},
+      scenes: [{name: 'Opening', narration: 'Hello', image: 'scene-1.jpg'}],
+    },
+    'brand-logo.png',
+  );
+  assert.equal(board.branding?.logo?.name, 'brand-logo.png');
 });
 
 test('video edit settings survive export requests and prepared project imports', async () => {

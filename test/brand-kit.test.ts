@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {test} from 'node:test';
+import {defaultBrandPalette} from '../src/branding.ts';
+import {writeJson} from '../src/checkpoint.ts';
+import {normalizeLogo, run} from '../src/media.ts';
+import {renderShort} from '../src/render.ts';
+
+async function frameHash(path: string, seconds: number, output: string, crop = 'crop=100:100:490:910') {
+  await run('ffmpeg', [
+    '-v',
+    'error',
+    '-y',
+    '-ss',
+    String(seconds),
+    '-i',
+    path,
+    '-vf',
+    `${crop},format=rgb24`,
+    '-frames:v',
+    '1',
+    '-pix_fmt',
+    'rgb24',
+    '-f',
+    'rawvideo',
+    output,
+  ]);
+  return createHash('sha256')
+    .update(await readFile(output))
+    .digest('hex');
+}
+
+test('brand title and end cards render in preview/export composition without changing scene duration', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'brand-kit-test-'));
+  const assets = join(directory, 'assets');
+  try {
+    await mkdir(assets);
+    await run('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=blue:s=320x240',
+      '-frames:v',
+      '1',
+      '-update',
+      '1',
+      join(directory, 'source-logo.png'),
+    ]);
+    await normalizeLogo(join(directory, 'source-logo.png'), join(assets, 'brand-logo.png'));
+    await run('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=yellow:s=320x240',
+      '-frames:v',
+      '1',
+      '-update',
+      '1',
+      join(assets, 'scene-1.jpg'),
+    ]);
+    await run('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=48000:cl=stereo',
+      '-t',
+      '3',
+      '-c:a',
+      'pcm_s16le',
+      join(assets, 'scene-1.wav'),
+    ]);
+
+    const project = {
+      title: 'Brand test',
+      scenes: [
+        {
+          narration: 'A short example.',
+          image: 'scene-1.jpg',
+          audio: 'scene-1.wav',
+          frames: 90,
+          captions: [],
+        },
+      ],
+      branding: {
+        palette: {...defaultBrandPalette, background: '#123456'},
+        logo: 'brand-logo.png',
+        titleCard: {enabled: true, title: 'Opening card'},
+        endCard: {enabled: true, title: 'Closing card'},
+      },
+    };
+    await writeJson(join(directory, 'project.json'), project);
+    const brandedVideo = await renderShort(directory);
+    const brandedOpening = await frameHash(brandedVideo, 0.5, join(directory, 'branded-opening.rgb'));
+    const brandedEnding = await frameHash(brandedVideo, 2.5, join(directory, 'branded-ending.rgb'));
+    const openingText = await frameHash(
+      brandedVideo,
+      0.5,
+      join(directory, 'opening-text.rgb'),
+      'crop=400:180:100:1000',
+    );
+    const endingText = await frameHash(
+      brandedVideo,
+      2.5,
+      join(directory, 'ending-text.rgb'),
+      'crop=400:180:100:1000',
+    );
+    const logoPixels = await frameHash(
+      brandedVideo,
+      0.5,
+      join(directory, 'logo.rgb'),
+      'crop=100:100:100:800',
+    );
+    const cardBackground = await frameHash(
+      brandedVideo,
+      0.5,
+      join(directory, 'card-background.rgb'),
+      'crop=100:100:800:800',
+    );
+    assert.ok(brandedOpening);
+    assert.ok(brandedEnding);
+    assert.notEqual(openingText, endingText);
+    assert.notEqual(logoPixels, cardBackground);
+    const {stdout: duration} = await run('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      brandedVideo,
+    ]);
+    assert.ok(Math.abs(Number(duration) - 3) < 0.05);
+
+    await writeJson(join(directory, 'project.json'), {...project, branding: undefined});
+    const plainVideo = await renderShort(directory);
+    const plainOpening = await frameHash(plainVideo, 0.5, join(directory, 'plain-opening.rgb'));
+    const plainEnding = await frameHash(plainVideo, 2.5, join(directory, 'plain-ending.rgb'));
+    assert.notEqual(plainOpening, brandedOpening);
+    assert.notEqual(plainEnding, brandedEnding);
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+});

@@ -87,6 +87,32 @@ export async function toJpeg(input: string, output: string, signal?: AbortSignal
   );
 }
 
+export async function normalizeLogo(input: string, output: string, signal?: AbortSignal) {
+  await probe(input, 'image', undefined, signal);
+  await run(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-nostdin',
+      '-y',
+      ...localMedia,
+      '-i',
+      input,
+      '-frames:v',
+      '1',
+      '-vf',
+      "scale=w='min(1024,iw)':h='min(1024,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,format=rgba",
+      '-pix_fmt',
+      'rgba',
+      '-update',
+      '1',
+      output,
+    ],
+    signal,
+  );
+}
+
 export async function fitVideoToScene(input: string, output: string, frames: number, signal?: AbortSignal) {
   await probe(input, 'video', undefined, signal);
   await run(

@@ -6,6 +6,7 @@ import {
   ClipboardPaste,
   FolderOpen,
   Info,
+  Palette,
   Plus,
   RotateCcw,
   Sparkles,
@@ -40,6 +41,7 @@ export function Topbar({
   openLocal,
   openPaid,
   openHistory,
+  openBrandKits,
   showGuide,
 }: {
   library: ProjectLibrary;
@@ -56,6 +58,7 @@ export function Topbar({
   openLocal: (tab: LocalTab) => void;
   openPaid: () => void;
   openHistory: () => void;
+  openBrandKits: () => void;
   showGuide: () => void;
 }) {
   const folderPicker = useRef<HTMLInputElement>(null);
@@ -98,6 +101,9 @@ export function Topbar({
                 Save a copy
               </Menu.Item>
               <Menu.Item onClick={library.openLibrary}>Saved projects</Menu.Item>
+              <Menu.Item disabled={!hydrated} leftSection={<Palette size={15} />} onClick={openBrandKits}>
+                Brand kits
+              </Menu.Item>
               <Menu.Item disabled={!hydrated} onClick={library.downloadDraft}>
                 Download editable draft
               </Menu.Item>

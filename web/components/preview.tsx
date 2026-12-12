@@ -4,11 +4,11 @@ import {Captions, Film} from 'lucide-react';
 import {memo, type RefObject, useEffect, useRef, useState} from 'react';
 import type {AudioMix} from '../../src/audio-mix.ts';
 import type {CaptionStyle} from '../../src/caption-style.ts';
-import {shortHeight, shortWidth} from '../../src/composition.tsx';
+import {type PlaybackBranding, shortHeight, shortWidth} from '../../src/composition.tsx';
 import {FPS} from '../../src/timing.ts';
 import {assetUrl} from '../assets.ts';
 import {useAudioMix} from '../audio-mix-state.ts';
-import {type Asset, captionsFor, type DraftScene, framesFor} from '../model.ts';
+import {type Asset, captionsFor, type DraftBranding, type DraftScene, framesFor} from '../model.ts';
 import {
   PreviewComposition,
   type PreviewCompositionProps,
@@ -47,6 +47,8 @@ export function Preview({
   musicVolume,
   showCaptions,
   captionStyle,
+  branding,
+  title,
   audioMix,
   generationBusy,
   onMixing,
@@ -58,6 +60,8 @@ export function Preview({
   musicVolume?: number;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
+  branding?: DraftBranding;
+  title: string;
   audioMix?: AudioMix;
   generationBusy: boolean;
   onMixing: (busy: boolean) => void;
@@ -78,9 +82,11 @@ export function Preview({
   );
   useEffect(() => {
     const sources = new Set(
-      [...scenes.flatMap((scene) => [scene.media?.source, scene.voice?.source]), music?.source].filter(
-        (source): source is Blob => source instanceof Blob,
-      ),
+      [
+        ...scenes.flatMap((scene) => [scene.media?.source, scene.voice?.source]),
+        music?.source,
+        branding?.logo?.source,
+      ].filter((source): source is Blob => source instanceof Blob),
     );
     const previous = objectUrls.current;
     if (previous.size === sources.size && [...sources].every((source) => previous.has(source))) return;
@@ -89,7 +95,7 @@ export function Preview({
     for (const [source, url] of previous) if (!next.has(source)) URL.revokeObjectURL(url);
     objectUrls.current = next;
     setUrls(next);
-  }, [scenes, music]);
+  }, [scenes, music, branding]);
   const urlFor = (asset?: Asset) =>
     typeof asset?.source === 'string'
       ? assetUrl(asset.source)
@@ -131,8 +137,11 @@ export function Preview({
   const visible = scope === 'scene' ? [scenes[selectedIndex]] : scenes;
   const inputProps: PreviewCompositionProps = {
     preview: true,
+    title,
+    branding: branding ? ({...branding, logo: urlFor(branding.logo)} satisfies PlaybackBranding) : undefined,
     safeArea: guides ? safeArea : undefined,
     firstIndex: scope === 'scene' ? selectedIndex : 0,
+    sceneCount: scenes.length,
     showCaptions: showCaptions !== false && captions,
     captionStyle,
     music: mixingEnabled ? undefined : urlFor(music),
@@ -154,6 +163,8 @@ export function Preview({
   };
   const playerKey = JSON.stringify([
     scope,
+    inputProps.title,
+    inputProps.branding,
     inputProps.music,
     inputProps.mixedAudio,
     inputProps.mixedAudioStartFrame,

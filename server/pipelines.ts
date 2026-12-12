@@ -6,7 +6,7 @@ import {writeJson} from '../src/checkpoint.ts';
 import {localSettings} from '../src/local-settings.ts';
 import type {LocalStoryboard} from '../src/local-storyboard.ts';
 import {planLocalTopic, prepareLocalStoryboard} from '../src/local-topic.ts';
-import {run, toWav} from '../src/media.ts';
+import {normalizeLogo, run, toWav} from '../src/media.ts';
 import {buildPaidShort, type paidBoardSchema} from '../src/paid.ts';
 import {projectSchema} from '../src/project.ts';
 import type {PaidProviders} from '../src/providers/config.ts';
@@ -163,7 +163,7 @@ export async function queuePaid(
 }
 
 export async function queueExport(form: Upload, job: Job, id: string, signal: AbortSignal) {
-  const {title, scenes, musicVolume, showCaptions, captionStyle, audioMix, pronunciations} =
+  const {title, scenes, musicVolume, showCaptions, captionStyle, audioMix, branding, pronunciations} =
     exportRequest.parse(JSON.parse(String(form.fields.get('storyboard'))));
   const directory = jobDirectory(id);
   await mkdir(join(directory, 'assets'), {recursive: true});
@@ -199,7 +199,11 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   const storyboard = join(directory, 'storyboard.json');
   await writeFile(
     storyboard,
-    `${JSON.stringify({title, scenes: source, showCaptions, captionStyle, audioMix, pronunciations}, null, 2)}\n`,
+    `${JSON.stringify(
+      {title, scenes: source, showCaptions, captionStyle, audioMix, branding, pronunciations},
+      null,
+      2,
+    )}\n`,
   );
   const music = await prepareMusic(
     form.files.has('music') ? uploadPart(form, 'music') : undefined,
@@ -216,6 +220,17 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
     },
     signal,
   );
-  await saveProject(job, directory, {...project, music, musicVolume});
+  let projectBranding = project.branding;
+  if (branding && form.files.has('brand-logo')) {
+    const logo = join(directory, 'brand-logo-upload');
+    await copyFile(uploadPart(form, 'brand-logo'), logo);
+    try {
+      await normalizeLogo(logo, join(directory, 'assets/brand-logo.png'), signal);
+    } finally {
+      await rm(logo, {force: true});
+    }
+    projectBranding = {...branding, logo: 'brand-logo.png'};
+  }
+  await saveProject(job, directory, {...project, branding: projectBranding, music, musicVolume});
   await renderJob(job, id, signal);
 }

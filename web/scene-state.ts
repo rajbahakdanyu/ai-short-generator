@@ -1,4 +1,5 @@
 import {audioMixSchema} from '../src/audio-mix.ts';
+import {exportBrandingSchema} from '../src/branding.ts';
 import {defaultKokoroVoice} from '../src/kokoro-voices.ts';
 import {
   captionIssue,
@@ -40,6 +41,14 @@ export function exportStoryboard(draft: Draft) {
     showCaptions: draft.showCaptions,
     captionStyle: draft.captionStyle,
     audioMix: draft.audioMix,
+    branding: draft.branding
+      ? exportBrandingSchema.parse({
+          name: draft.branding.name,
+          palette: draft.branding.palette,
+          titleCard: draft.branding.titleCard,
+          endCard: draft.branding.endCard,
+        })
+      : undefined,
     pronunciations: draft.pronunciations,
     scenes: draft.scenes.map((scene) => ({
       name: scene.name,
@@ -55,6 +64,14 @@ export function exportStoryboard(draft: Draft) {
       imagePrompt: scene.imagePrompt,
     })),
   };
+}
+
+export function applyBrandKit(
+  draft: Draft,
+  branding: Draft['branding'],
+  captionStyle: Draft['captionStyle'],
+): Draft {
+  return {...draft, branding: branding ? {...branding} : undefined, captionStyle};
 }
 
 export function withPronunciations(draft: Draft, pronunciations: Pronunciation[]): Draft {
@@ -82,6 +99,16 @@ export function scriptScenes(script: string): DraftScene[] {
 }
 
 export function exportIssue(draft: Draft) {
+  if (
+    draft.branding &&
+    !exportBrandingSchema.safeParse({
+      name: draft.branding.name,
+      palette: draft.branding.palette,
+      titleCard: draft.branding.titleCard,
+      endCard: draft.branding.endCard,
+    }).success
+  )
+    return 'Fix invalid brand-kit settings';
   if (!audioMixSchema.optional().safeParse(draft.audioMix).success) return 'Fix invalid audio-mix settings';
   if (!pronunciationsSchema.safeParse(draft.pronunciations ?? []).success)
     return 'Fix invalid pronunciation dictionary entries';

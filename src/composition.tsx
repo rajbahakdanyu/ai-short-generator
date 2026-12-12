@@ -14,19 +14,24 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {defaultMusicVolume, musicFadeInFrames, musicFadeOutFrames} from './audio-mix.ts';
+import type {ProjectBranding} from './branding.ts';
 import {type CaptionStyle, captionCss} from './caption-style.ts';
 import {DiagramClip} from './diagram.tsx';
 import {FPS, type Scene} from './project.ts';
 
 type PlaybackScene = Omit<Scene, 'audio'> & {audio?: string};
+export type PlaybackBranding = Omit<ProjectBranding, 'logo'> & {logo?: string};
 export type PlaybackProps = {
   scenes: PlaybackScene[];
+  title?: string;
+  branding?: PlaybackBranding;
   music?: string;
   musicVolume?: number;
   mixedAudio?: string;
   mixedAudioStartFrame?: number;
   preview?: boolean;
   firstIndex?: number;
+  sceneCount?: number;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
 };
@@ -100,6 +105,10 @@ function VideoVisual({
 function Slide({
   scene,
   index,
+  firstScene,
+  lastScene,
+  title,
+  branding,
   preview,
   showCaptions,
   captionStyle,
@@ -107,6 +116,10 @@ function Slide({
 }: {
   scene: PlaybackScene;
   index: number;
+  firstScene: boolean;
+  lastScene: boolean;
+  title: string;
+  branding?: PlaybackBranding;
   preview?: boolean;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
@@ -121,6 +134,18 @@ function Slide({
   const caption = scene.captions.find(({start, end}) => start <= frame / FPS && frame / FPS < end);
   const captionAge = caption ? Math.max(0, frame - caption.start * FPS) : 0;
   const captionRise = interpolate(captionAge, [0, 4], [10, 0], {extrapolateRight: 'clamp'});
+  const titleFrames =
+    firstScene && branding?.titleCard?.enabled
+      ? lastScene && branding.endCard?.enabled
+        ? Math.floor(scene.frames / 2)
+        : Math.min(scene.frames, FPS * 2)
+      : 0;
+  const endFrames =
+    lastScene && branding?.endCard?.enabled
+      ? firstScene && branding.titleCard?.enabled
+        ? scene.frames - titleFrames
+        : Math.min(scene.frames, FPS * 2)
+      : 0;
   const pushIn = index % 2 === 0;
   const scale = interpolate(progress, [0, 1], pushIn ? [1.05, 1.18] : [1.18, 1.05]);
   const translate = interpolate(progress, [0, 1], pushIn ? [-20, 12] : [20, -12]);
@@ -161,18 +186,104 @@ function Slide({
           {caption.text}
         </div>
       )}
+      {branding && titleFrames > 0 && frame < titleFrames && (
+        <BrandCardOverlay
+          branding={branding}
+          card={branding.titleCard}
+          title={branding.titleCard?.title || title}
+          preview={preview}
+        />
+      )}
+      {branding && endFrames > 0 && frame >= scene.frames - endFrames && (
+        <BrandCardOverlay
+          branding={branding}
+          card={branding.endCard}
+          title={branding.endCard?.title || title}
+          preview={preview}
+        />
+      )}
+    </AbsoluteFill>
+  );
+}
+
+function BrandCardOverlay({
+  branding,
+  card,
+  title,
+  preview,
+}: {
+  branding: PlaybackBranding;
+  card: ProjectBranding['titleCard'];
+  title: string;
+  preview?: boolean;
+}) {
+  const logo = branding.logo ? (preview ? branding.logo : staticFile(branding.logo)) : undefined;
+  return (
+    <AbsoluteFill
+      style={{
+        boxSizing: 'border-box',
+        zIndex: 5,
+        justifyContent: 'center',
+        alignItems: 'flex-start',
+        padding: '100px',
+        backgroundColor: branding.palette.background,
+        color: branding.palette.primary,
+        fontFamily: 'Arial, Helvetica, sans-serif',
+      }}
+    >
+      {logo && (
+        <Img
+          src={logo}
+          style={{width: 320, height: 180, objectFit: 'contain', objectPosition: 'left center'}}
+        />
+      )}
+      <div style={{width: 100, height: 10, backgroundColor: branding.palette.accent, marginBottom: 48}} />
+      <div
+        style={{
+          maxWidth: '100%',
+          maxHeight: 600,
+          overflow: 'hidden',
+          fontSize: title.length > 100 ? 64 : title.length > 50 ? 82 : 104,
+          fontWeight: 800,
+          lineHeight: 1.04,
+          overflowWrap: 'anywhere',
+          whiteSpace: 'pre-wrap',
+        }}
+      >
+        {title}
+      </div>
+      {card?.subtitle && (
+        <div
+          style={{
+            maxWidth: '100%',
+            maxHeight: 500,
+            overflow: 'hidden',
+            marginTop: 32,
+            color: branding.palette.secondary,
+            fontSize: 44,
+            lineHeight: 1.2,
+            overflowWrap: 'anywhere',
+            whiteSpace: 'pre-wrap',
+          }}
+        >
+          {card.subtitle}
+        </div>
+      )}
     </AbsoluteFill>
   );
 }
 
 export function Short({
   scenes,
+  title = 'Untitled video',
+  branding,
   music,
   musicVolume = defaultMusicVolume,
   mixedAudio,
   mixedAudioStartFrame = 0,
   preview,
   firstIndex = 0,
+  sceneCount = scenes.length,
   showCaptions,
   captionStyle,
 }: PlaybackProps) {
@@ -212,6 +323,10 @@ export function Short({
             <Slide
               scene={scene}
               index={index + firstIndex}
+              firstScene={index + firstIndex === 0}
+              lastScene={index + firstIndex === sceneCount - 1}
+              title={title}
+              branding={branding}
               preview={preview}
               showCaptions={showCaptions}
               captionStyle={captionStyle}

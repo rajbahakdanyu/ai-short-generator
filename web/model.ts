@@ -1,4 +1,5 @@
 import type {AudioMix} from '../src/audio-mix.ts';
+import type {ProjectBranding} from '../src/branding.ts';
 import type {CaptionStyle} from '../src/caption-style.ts';
 import type {KokoroVoice} from '../src/kokoro-voices.ts';
 import type {Scene} from '../src/project.ts';
@@ -7,6 +8,7 @@ import type {PaidSelection} from '../src/providers/catalog.ts';
 import {FPS, narrationCaptions} from '../src/timing.ts';
 
 export type Asset = {name: string; kind: 'image' | 'video' | 'audio'; source: string | Blob};
+export type DraftBranding = Omit<ProjectBranding, 'logo'> & {logo?: Asset};
 export type DraftScene = {
   id: string;
   name: string;
@@ -33,6 +35,7 @@ export type Draft = {
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
   audioMix?: AudioMix;
+  branding?: DraftBranding;
   pronunciations?: Pronunciation[];
 };
 export type Job = {
@@ -63,6 +66,7 @@ export type StudioDialog =
   | 'sample'
   | 'export'
   | 'paid'
+  | 'brand-kits'
   | 'import'
   | 'library'
   | 'outputs';

@@ -251,6 +251,19 @@ retain their original full-scene behavior. Tests verify the exported frames use
 the selected segment, playback speed, looping, and the final frozen frame.
 The Snyk scan could not run because its tool and CLI are unavailable.
 
+**Completed: #21, reusable brand kits.** Users can save and apply browser-local
+kits containing a colour palette, image logo, caption appearance, and optional
+title/end cards. Applied branding persists in editable drafts and prepared
+projects; logos are embedded as a portable project asset. Cards overlay the
+opening and closing scenes without changing scene duration, narration, or
+subtitle timing. Applying a kit leaves scene-specific content and edits intact.
+Caption fonts use the existing system stacks; custom font files are not
+distributed. Focused tests cover schema validation, project/storyboard imports,
+scene-preserving application, and actual rendered opening/end-card frames.
+Browser checks cover kit save/apply/delete, draft persistence, and prepared
+project export/import. The Snyk scan could not run because its tool and CLI are
+unavailable.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |

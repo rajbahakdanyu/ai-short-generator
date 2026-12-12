@@ -52,6 +52,8 @@ export async function exportForm(draft: Draft) {
     if (scene.voice && !scene.voiceOutdated) form.set(`voice-${i}`, await assetBlob(scene.voice), 'voice');
   }
   if (draft.music) form.set('music', await assetBlob(draft.music), draft.music.name);
+  if (draft.branding?.logo)
+    form.set('brand-logo', await assetBlob(draft.branding.logo), draft.branding.logo.name);
   return form;
 }
 

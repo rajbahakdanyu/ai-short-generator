@@ -2,7 +2,7 @@ import {access, copyFile, readFile, rm, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defaultKokoroVoice, type KokoroVoice} from './kokoro-voices.ts';
-import {audioFrames, normalizeSpeech, normalizeVideo, run, toJpeg} from './media.ts';
+import {audioFrames, normalizeLogo, normalizeSpeech, normalizeVideo, run, toJpeg} from './media.ts';
 import {
   FPS,
   narrationCaptions,
@@ -20,6 +20,12 @@ export async function readStoryboard(path: string) {
     if (scene.image) return {...scene, image: resolve(dirname(path), scene.image), video: undefined};
     throw new Error(`Scene ${index + 1} needs an image or video.`);
   });
+  const branding = board.branding
+    ? {
+        ...board.branding,
+        logo: board.branding.logo ? resolve(dirname(path), board.branding.logo) : undefined,
+      }
+    : undefined;
   for (const [index, scene] of scenes.entries()) {
     const visual = scene.video ?? scene.image;
     try {
@@ -28,7 +34,14 @@ export async function readStoryboard(path: string) {
       throw new Error(`Scene ${index + 1} visual could not be opened: ${visual}`);
     }
   }
-  return {...board, scenes};
+  if (branding?.logo) {
+    try {
+      await access(branding.logo);
+    } catch {
+      throw new Error(`Brand logo could not be opened: ${branding.logo}`);
+    }
+  }
+  return {...board, branding, scenes};
 }
 
 type SpeechWeights = {model: string; voices: string};
@@ -168,12 +181,21 @@ export async function buildStoryboard(
       });
     }
   }
+  const branding = board.branding
+    ? {
+        ...board.branding,
+        logo: board.branding.logo ? ('brand-logo.png' as const) : undefined,
+      }
+    : undefined;
+  if (branding?.logo && board.branding?.logo)
+    await normalizeLogo(board.branding.logo, join(assets, branding.logo), signal);
   return {
     title: board.title,
     scenes,
     showCaptions: board.showCaptions,
     captionStyle: board.captionStyle,
     audioMix: board.audioMix,
+    branding,
     musicVolume: board.musicVolume,
     pronunciations: board.pronunciations,
   };

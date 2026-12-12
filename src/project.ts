@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {audioMixSchema} from './audio-mix.ts';
+import {projectBrandingSchema, storyboardBrandingSchema} from './branding.ts';
 import {captionStyleSchema} from './caption-style.ts';
 import {diagramSchema} from './diagram.tsx';
 import {kokoroVoices} from './kokoro-voices.ts';
@@ -82,6 +83,7 @@ export const storyboardSchema = z.object({
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
   audioMix: audioMixSchema.optional(),
+  branding: storyboardBrandingSchema.optional(),
   pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(
@@ -113,6 +115,7 @@ export const projectSchema = z
     showCaptions: z.boolean().optional(),
     captionStyle: captionStyleSchema.optional(),
     audioMix: audioMixSchema.optional(),
+    branding: projectBrandingSchema.optional(),
     pronunciations: pronunciationsSchema.optional(),
     scenes: z
       .array(

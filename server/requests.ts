@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {audioMixSchema} from '../src/audio-mix.ts';
+import {exportBrandingSchema} from '../src/branding.ts';
 import {captionStyleSchema} from '../src/caption-style.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {localTopic} from '../src/local-topic.ts';
@@ -23,6 +24,7 @@ export const exportRequest = z.object({
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
   audioMix: audioMixSchema.optional(),
+  branding: exportBrandingSchema.optional(),
   pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(
