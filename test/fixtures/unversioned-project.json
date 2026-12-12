@@ -1,0 +1,19 @@
+{
+  "title": "Legacy prepared project",
+  "scenes": [
+    {
+      "name": "Opening",
+      "narration": "A legacy line survives.",
+      "image": "scene-1.jpg",
+      "audio": "scene-1.wav",
+      "frames": 90,
+      "captions": [
+        {
+          "text": "A legacy line survives.",
+          "start": 0,
+          "end": 2.8
+        }
+      ]
+    }
+  ]
+}

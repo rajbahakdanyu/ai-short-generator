@@ -186,6 +186,11 @@ languages, hardware support, and whether remote alignment is ever allowed.
 Depends on project compatibility tests. Design asset identity and invalidation
 before exposing more regeneration buttons.
 
+**Compatibility gate: baseline tests added.** Committed unversioned prepared-project
+and storyboard fixtures are imported with their assets and checked for preserved
+captions, timing, and narration. Version 1 defaults remain accepted; unsupported
+versions are rejected. Add further fixtures when changing project formats.
+
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #26  | Dependency-aware regeneration | Narration, voice, timing, visual, and style changes have documented invalidation rules; unrelated valid assets are reused.                         |

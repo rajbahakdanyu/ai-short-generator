@@ -1,0 +1,11 @@
+{
+  "title": "Legacy storyboard",
+  "scenes": [
+    {
+      "name": "Opening",
+      "narration": "A legacy line survives.",
+      "image": "scene-1.jpg",
+      "audio": "scene-1.wav"
+    }
+  ]
+}

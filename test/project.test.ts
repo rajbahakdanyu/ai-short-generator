@@ -3,7 +3,7 @@ import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {captionIssue, projectSchema} from '../src/project.ts';
+import {captionIssue, projectSchema, storyboardSchema} from '../src/project.ts';
 import {downloadAsset} from '../src/providers/asset-download.ts';
 import {paidProviders} from '../src/providers/config.ts';
 import {readProviderBytes} from '../src/providers/http.ts';
@@ -26,6 +26,48 @@ test('unversioned prepared projects preserve editable metadata when saved again'
   const input = {title: 'Demo', scenes: [scene], music: 'music.wav', musicVolume: 0.21};
   const prepared = projectSchema.parse(input);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {...input, version: 1});
+});
+
+test('legacy prepared-project and storyboard fixtures remain importable', async () => {
+  const project = JSON.parse(
+    await readFile(new URL('./fixtures/unversioned-project.json', import.meta.url), 'utf8'),
+  );
+  const storyboard = JSON.parse(
+    await readFile(new URL('./fixtures/unversioned-storyboard.json', import.meta.url), 'utf8'),
+  );
+  const restored = projectSchema.parse(JSON.parse(JSON.stringify(projectSchema.parse(project))));
+  assert.equal(restored.version, 1);
+  assert.equal(restored.scenes[0].narration, 'A legacy line survives.');
+  assert.deepEqual(restored.scenes[0].captions, project.scenes[0].captions);
+  assert.equal(projectSchema.safeParse({...project, version: 2}).success, false);
+
+  async function importFixture(manifestName: 'project.json' | 'storyboard.json', input: unknown) {
+    const root = `legacy/${manifestName}`;
+    const files = [new File([JSON.stringify(input)], manifestName)];
+    Object.defineProperty(files[0], 'webkitRelativePath', {value: root});
+    const assetsDirectory = manifestName === 'project.json' ? 'legacy/assets' : 'legacy';
+    for (const name of ['scene-1.jpg', 'scene-1.wav']) {
+      const file = new File([name], name);
+      Object.defineProperty(file, 'webkitRelativePath', {value: `${assetsDirectory}/${name}`});
+      files.push(file);
+    }
+    return importFolder(files);
+  }
+
+  const importedProject = await importFixture('project.json', project);
+  assert.equal(importedProject.scenes[0].narration, 'A legacy line survives.');
+  assert.equal(importedProject.scenes[0].frames, 90);
+  assert.deepEqual(importedProject.scenes[0].captions, project.scenes[0].captions);
+  assert.equal(importedProject.scenes[0].media?.kind, 'image');
+  assert.equal(importedProject.scenes[0].voice?.kind, 'audio');
+
+  const importedStoryboard = await importFixture('storyboard.json', storyboard);
+  assert.equal(importedStoryboard.scenes[0].narration, 'A legacy line survives.');
+  assert.equal(importedStoryboard.scenes[0].media?.kind, 'image');
+  assert.equal(importedStoryboard.scenes[0].voice?.kind, 'audio');
+  assert.equal(importedStoryboard.scenes[0].frames, undefined);
+  assert.equal(importedStoryboard.scenes[0].captions, undefined);
+  assert.equal(storyboardSchema.safeParse({...storyboard, version: 2}).success, false);
 });
 
 test('reopening a prepared project preserves project-wide settings without removing cues', async () => {
