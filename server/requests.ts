@@ -7,6 +7,8 @@ import {localSettings} from '../src/local-settings.ts';
 import {localTopic} from '../src/local-topic.ts';
 import {paidBoardSchema} from '../src/paid.ts';
 import {
+  artDirectionOverrideSchema,
+  artDirectionSchema,
   cameraMotionSchema,
   kokoroVoiceSchema,
   maxProjectFrames,
@@ -25,6 +27,7 @@ import {idPattern} from './jobs.ts';
 
 export const exportRequest = z.object({
   title: projectTitle,
+  artDirection: artDirectionSchema.optional(),
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   exportQuality: exportQualitySchema.optional(),
   musicVolume: z.number().min(0).max(1).optional(),
@@ -64,6 +67,7 @@ export const paidRequest = z.object({
   topic: z.string().trim().max(4000).default(''),
   storyTemplate: storyTemplateSchema,
   storyBeats: storyBeatsSchema.optional(),
+  artDirection: artDirectionSchema.optional(),
   targetDurationSeconds: z.number().int().min(15).max(180).default(45),
   board: paidBoardSchema.optional(),
   video: z.boolean().default(false),
@@ -121,6 +125,8 @@ export const sceneVisualRequest = z.object({
   consent: z.literal(true),
   kind: z.enum(['image', 'video']),
   prompt: z.string().trim().min(1).max(4000),
+  sharedArtDirection: artDirectionSchema.optional(),
+  artDirectionOverride: artDirectionOverrideSchema.optional(),
   selection: z
     .object({
       provider: z.string().trim().min(1).max(50).optional(),

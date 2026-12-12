@@ -8,7 +8,7 @@ import {localSettings} from './local-settings.ts';
 import {buildLocalTopic} from './local-topic.ts';
 import {run, toWav} from './media.ts';
 import {buildPaidShort} from './paid.ts';
-import {FPS, projectSchema} from './project.ts';
+import {artDirectionSchema, FPS, projectSchema} from './project.ts';
 import {paidProviders} from './providers/config.ts';
 import {renderShort} from './render.ts';
 import {storyBeatsSchema, storyTemplateSchema} from './story-templates.ts';
@@ -17,7 +17,7 @@ import {buildStoryboard, readStoryboard} from './storyboard.ts';
 const usage = `Usage
   pnpm generate --local-topic "Your topic" [--target-duration 15-180] [--story-template question|myth|case-study|process] [--story-beats "Beat one. Beat two."] [--format illustrated|animated] [--scenes 1-6] [--style "Watercolour"] [--kokoro-voice ID] [--script-model FILE] [--image-model DIR] [--image-preset turbo|standard|sdxl] [--voice-model FILE] [--voice-bank FILE] [--prepare-only]
   pnpm generate --storyboard path/to/storyboard.json [--music path/to/track.mp3] [--prepare-only]
-  pnpm generate --paid-topic "Your topic" [--target-duration 15-180] [--story-template question|myth|case-study|process] [--story-beats "Beat one. Beat two."] [--music path/to/track.mp3] [--prepare-only]
+  pnpm generate --paid-topic "Your topic" [--target-duration 15-180] [--story-template question|myth|case-study|process] [--story-beats "Beat one. Beat two."] [--art-direction "Consistent visual style"] [--music path/to/track.mp3] [--prepare-only]
   pnpm generate --paid-topic "Your topic" --plan-only
   pnpm generate --resume-paid output/your-project [--prepare-only]
   pnpm generate --demo [--music path/to/track.mp3] [--prepare-only]
@@ -39,6 +39,7 @@ async function main() {
       style: {type: 'string'},
       'story-template': {type: 'string'},
       'story-beats': {type: 'string'},
+      'art-direction': {type: 'string'},
       'target-duration': {type: 'string'},
       demo: {type: 'boolean'},
       storyboard: {type: 'string'},
@@ -79,6 +80,7 @@ async function main() {
       (values['story-template'] !== undefined ||
         values['story-beats'] !== undefined ||
         values['target-duration'] !== undefined)) ||
+    (values['art-direction'] !== undefined && (!topic || local || resume)) ||
     (planOnly && !topic) ||
     (values['prepare-only'] && (planOnly || values.render)) ||
     ((values.render || planOnly || resume) && values.music !== undefined)
@@ -157,6 +159,10 @@ async function main() {
           storyTemplate: storyTemplateSchema.parse(values['story-template']),
           storyBeats:
             values['story-beats'] === undefined ? undefined : storyBeatsSchema.parse(values['story-beats']),
+          artDirection:
+            values['art-direction'] === undefined
+              ? undefined
+              : artDirectionSchema.parse(values['art-direction']),
           targetDurationSeconds: localSettings.shape.targetDurationSeconds.parse(values['target-duration']),
           async report(detail) {
             console.log(detail);

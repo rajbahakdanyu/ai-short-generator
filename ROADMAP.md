@@ -5,7 +5,7 @@ to implement them all in one change. Numbers below match the original idea list.
 Deliver independently useful milestones and keep the existing local-first
 workflow working throughout.
 
-**Current delivery scope: Phase 3 is complete.** Later phases remain planned.
+**Current delivery scope: Phase 3 is complete; Phase 4 is underway.** Later phases remain planned.
 
 ## First milestone: subtitle delivery
 
@@ -346,8 +346,15 @@ planning controls does not rewrite a reviewed storyboard.
 divide a chosen total duration into editable scene budgets. The measured speech
 duration is stored separately from timeline length, so Studio can compare it
 with the budget without changing or truncating the recording. Budgets and
-measurements persist through storyboard/project imports and exports; outdated
-recordings suppress stale comparisons.
+measurements persist through storyboard, editable-draft, and prepared-project
+imports/exports; outdated recordings suppress stale comparisons.
+
+**Completed: #17, shared art direction.** Local and paid storyboards retain a
+shared visual direction alongside scene-specific overrides. Review and scene
+editing expose both levels, and paid visual generation, local illustration,
+and per-scene regeneration apply the effective direction. Project and draft
+imports/exports preserve the settings; changing direction does not replace
+existing media automatically.
 
 | Idea | Work                        | Completion criteria                                                                                                                             |
 | ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |

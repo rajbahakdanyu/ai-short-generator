@@ -123,6 +123,7 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
     assert.equal(complete.forceRegenerate, true);
     const generated = await request(`jobs/${planned.body.id}/draft`);
     assert.equal(generated.body.kind, 'local-storyboard');
+    assert.equal(generated.body.manifest.artDirection, settings.style);
     assert.deepEqual(generated.body.manifest.scenes, [
       {...board.scenes[0], targetSeconds: settings.targetDurationSeconds},
     ]);

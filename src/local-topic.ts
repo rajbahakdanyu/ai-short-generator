@@ -126,6 +126,7 @@ export async function planLocalTopic(
   const board = plan.parse(JSON.parse(stdout.slice(start, end + 1))) as LocalStoryboard;
   return {
     ...board,
+    artDirection: animated ? undefined : settings.style,
     scenes: board.scenes.map((scene) => ({
       ...scene,
       targetSeconds: settings.targetDurationSeconds / settings.scenes,
@@ -185,7 +186,9 @@ export async function prepareLocalStoryboard(
       type: 'local-visual-v1',
       format: settings.format,
       visual: 'diagram' in scene ? scene.diagram : scene.imagePrompt,
-      style: animated ? undefined : settings.style,
+      style: animated
+        ? undefined
+        : (scene.artDirectionOverride ?? validatedBoard.artDirection ?? settings.style),
       imagePreset: animated ? undefined : settings.imagePreset,
       modelPath: animated ? undefined : settings.imageModel,
       model: visualModel,

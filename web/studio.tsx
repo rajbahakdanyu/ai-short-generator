@@ -188,6 +188,7 @@ export function Studio() {
     signal: AbortSignal,
   ) {
     if (!original.media || !original.imagePrompt?.trim()) return false;
+    const sharedArtDirection = draftRef.current.artDirection;
     setVisualScene(original.id);
     setError('');
     try {
@@ -197,6 +198,8 @@ export function Studio() {
           consent: true,
           kind: original.media.kind,
           prompt: original.imagePrompt,
+          sharedArtDirection,
+          artDirectionOverride: original.artDirectionOverride,
           selection: original.media.kind === 'image' ? selection.image : undefined,
           videoKey: videoKey.trim() || undefined,
         },
@@ -204,7 +207,13 @@ export function Studio() {
       );
       const blob = await response.blob();
       const current = draftRef.current.scenes.find((item) => item.id === original.id);
-      if (!current || current.media !== original.media || current.imagePrompt !== original.imagePrompt)
+      if (
+        !current ||
+        current.media !== original.media ||
+        current.imagePrompt !== original.imagePrompt ||
+        current.artDirectionOverride !== original.artDirectionOverride ||
+        draftRef.current.artDirection !== sharedArtDirection
+      )
         throw new Error('The scene changed during regeneration. The generated visual was not applied.');
       const currentIndex = draftRef.current.scenes.findIndex((item) => item.id === original.id);
       const extension =
@@ -225,7 +234,8 @@ export function Studio() {
         scenes: currentDraft.scenes.map((item) =>
           item.id === original.id &&
           item.media === original.media &&
-          item.imagePrompt === original.imagePrompt
+          item.imagePrompt === original.imagePrompt &&
+          item.artDirectionOverride === original.artDirectionOverride
             ? {...item, ...newVisual(replacement)}
             : item,
         ),

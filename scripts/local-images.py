@@ -31,8 +31,12 @@ if any(index < 1 or index > len(board["scenes"]) for index in scene_indexes):
 for index, scene in enumerate(board["scenes"], start=1):
     if index not in scene_indexes:
         continue
+    direction = scene.get("artDirectionOverride")
+    if direction is None:
+        direction = board.get("artDirection", board["settings"]["style"])
+    style = f"{direction}, " if direction else ""
     image = pipeline(
-        prompt=board["settings"]["style"] + ", portrait composition, " + scene["imagePrompt"],
+        prompt=style + "portrait composition, " + scene["imagePrompt"],
         height=height, width=width, num_inference_steps=steps, guidance_scale=guidance,
     ).images[0]
     output = directory / scene["image"]

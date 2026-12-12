@@ -109,6 +109,7 @@ export async function queuePaid(
     topic?: string;
     storyTemplate?: StoryTemplate;
     storyBeats?: string;
+    artDirection?: string;
     targetDurationSeconds?: number;
     board?: z.infer<typeof paidBoardSchema>;
   },
@@ -143,6 +144,7 @@ export async function queuePaid(
     videoKey,
     storyTemplate: input.storyTemplate,
     storyBeats: input.storyBeats,
+    artDirection: input.artDirection,
     targetDurationSeconds: input.targetDurationSeconds,
     approvedBoard: input.board,
     async beforeRequest(stage) {
@@ -179,6 +181,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
     aspectRatio,
     exportQuality,
     scenes,
+    artDirection,
     musicVolume,
     showCaptions,
     captionStyle,
@@ -202,6 +205,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
       sources: scene.sources,
       narration: scene.narration,
       imagePrompt: scene.imagePrompt,
+      artDirectionOverride: scene.artDirectionOverride,
       kokoroVoice: scene.kokoroVoice,
       targetSeconds: scene.targetSeconds,
       videoStart: scene.videoStart,
@@ -228,6 +232,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
     `${JSON.stringify(
       {
         title,
+        artDirection,
         aspectRatio,
         exportQuality,
         scenes: source,

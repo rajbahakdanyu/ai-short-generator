@@ -24,6 +24,7 @@ export type DraftScene = {
   speechSeconds?: number;
   frames?: number;
   imagePrompt?: string;
+  artDirectionOverride?: string;
   videoStart?: number;
   videoEnd?: number;
   videoSpeed?: number;
@@ -38,6 +39,7 @@ export type DraftScene = {
 };
 export type Draft = {
   title: string;
+  artDirection?: string;
   aspectRatio?: AspectRatio;
   exportQuality?: ExportQuality;
   scenes: DraftScene[];
@@ -85,6 +87,7 @@ export type PaidInput = {
   topic: string;
   storyTemplate?: StoryTemplate;
   storyBeats?: string;
+  artDirection?: string;
   targetDurationSeconds?: number;
   mode: 'plan' | 'prepare' | 'export';
   selection: PaidSelection;
@@ -92,8 +95,18 @@ export type PaidInput = {
   videoKey?: string;
   board?: {
     title: string;
+    artDirection?: string;
     pronunciations?: Pronunciation[];
-    scenes: Pick<DraftScene, 'name' | 'narration' | 'imagePrompt' | 'sources'>[];
+    scenes: Pick<
+      DraftScene,
+      | 'name'
+      | 'narration'
+      | 'imagePrompt'
+      | 'artDirectionOverride'
+      | 'sources'
+      | 'targetSeconds'
+      | 'speechSeconds'
+    >[];
   };
   resumeLimit?: number;
   estimate?: {script: number; visual: number; voice: number; limit: number};

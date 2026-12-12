@@ -2,7 +2,15 @@ import {join} from 'node:path';
 import {z} from 'zod';
 import {readOptional, writeAtomic, writeJson} from './checkpoint.ts';
 import {audioFrames, fitVideoToScene, normalizeSpeech, toJpeg} from './media.ts';
-import {FPS, narrationCaptions, narrationText, type Project, promptText, sceneMetadata} from './project.ts';
+import {
+  artDirectionSchema,
+  FPS,
+  narrationCaptions,
+  narrationText,
+  type Project,
+  promptText,
+  sceneMetadata,
+} from './project.ts';
 import {applyPronunciations, pronunciationsSchema} from './pronunciation.ts';
 import type {PaidProviders, RemoteConfig} from './providers/config.ts';
 import {generateImage} from './providers/image.ts';
@@ -11,9 +19,11 @@ import {generateClip} from './providers/video.ts';
 import {generateVoice} from './providers/voice.ts';
 import {type StoryTemplate, storyTemplateInstruction} from './story-templates.ts';
 import {generateNarration, kokoroRuntime} from './storyboard.ts';
+import {visualGenerationPrompt} from './visual-prompt.ts';
 
 export const paidBoardSchema = z.object({
   title: z.string().trim().min(1).max(200),
+  artDirection: artDirectionSchema.optional(),
   pronunciations: pronunciationsSchema.optional(),
   scenes: z
     .array(sceneMetadata.extend({imagePrompt: promptText}))
@@ -31,6 +41,7 @@ type GenerationOptions = {
   approvedBoard?: z.infer<typeof paidBoardSchema>;
   storyTemplate?: StoryTemplate;
   storyBeats?: string;
+  artDirection?: string;
   targetDurationSeconds?: number;
 };
 
@@ -39,12 +50,14 @@ async function generateBoard(
   topic: string,
   storyTemplate: StoryTemplate,
   targetDurationSeconds: number,
+  artDirection?: string,
   storyBeats?: string,
 ) {
   const system = [
     `Write an accurate English educational Short with eight scenes and approximately ${targetDurationSeconds} seconds of spoken narration.`,
     'Begin with a concise hook that fits the selected story structure. Skip intros and calls to subscribe.',
     'Aim for about 150 spoken words per minute across the full storyboard.',
+    artDirection ? `Use this shared visual direction consistently: ${artDirection}` : '',
     storyTemplateInstruction(storyTemplate, storyBeats),
     'Return only a JSON object of the shape {"title":"...","scenes":[{"name":"...","narration":"...","imagePrompt":"..."}]}.',
     'Each narration is spoken text. Each image prompt describes a distinct portrait visual for that beat.',
@@ -60,6 +73,7 @@ async function generateBoard(
   const board = paidBoardSchema.omit({pronunciations: true}).parse(parsed);
   return {
     ...board,
+    artDirection,
     scenes: board.scenes.map((scene) => ({
       ...scene,
       targetSeconds: targetDurationSeconds / board.scenes.length,
@@ -79,6 +93,7 @@ export async function buildPaidShort(
     beforeRequest,
     storyTemplate = 'question',
     storyBeats,
+    artDirection,
     targetDurationSeconds = 45,
   }: GenerationOptions = {},
 ): Promise<Project | string> {
@@ -98,6 +113,7 @@ export async function buildPaidShort(
         topic,
         storyTemplate,
         targetDurationSeconds,
+        artDirection,
         storyBeats,
       );
     }
@@ -148,7 +164,11 @@ export async function buildPaidShort(
       signal?.throwIfAborted();
       await update(index, videoKey ? 'generating video' : 'generating illustration');
       if (!(await readOptional(visual))) {
-        const prompt = `${scene.imagePrompt} Cinematic portrait framing with the subject in the central 80%. No text or logos.`;
+        const prompt = visualGenerationPrompt({
+          imagePrompt: scene.imagePrompt,
+          sharedArtDirection: board.artDirection,
+          artDirectionOverride: scene.artDirectionOverride,
+        });
         if (!videoKey) await beforeRequest?.('visual');
         const bytes = videoKey
           ? await generateClip(videoKey, prompt, join(directory, `${id}.fal-request`), {
@@ -207,5 +227,10 @@ export async function buildPaidShort(
     const failed = results.find((result) => result.status === 'rejected');
     if (failed) throw failed.reason;
   }
-  return {title: board.title, scenes, pronunciations: board.pronunciations};
+  return {
+    title: board.title,
+    artDirection: board.artDirection,
+    scenes,
+    pronunciations: board.pronunciations,
+  };
 }

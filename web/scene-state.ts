@@ -80,6 +80,7 @@ export function restoreSceneVersion(current: DraftScene, version: DraftScene) {
 export function exportStoryboard(draft: Draft) {
   return {
     title: draft.title,
+    artDirection: draft.artDirection,
     aspectRatio: draft.aspectRatio,
     exportQuality: draft.exportQuality,
     musicVolume: draft.musicVolume,
@@ -99,6 +100,7 @@ export function exportStoryboard(draft: Draft) {
       name: scene.name,
       sources: scene.sources,
       narration: scene.narration,
+      artDirectionOverride: scene.artDirectionOverride,
       kokoroVoice: scene.kokoroVoice,
       targetSeconds: scene.targetSeconds,
       speechSeconds: scene.voiceOutdated ? undefined : scene.speechSeconds,

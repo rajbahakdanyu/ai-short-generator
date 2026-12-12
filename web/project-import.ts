@@ -12,6 +12,7 @@ function namedScene(narration: string, index: number) {
 async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
   const {
     title,
+    artDirection,
     aspectRatio,
     exportQuality,
     scenes,
@@ -27,6 +28,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
   if (branding?.logo && !logo) throw new Error('The storyboard brand logo is missing from this folder.');
   return {
     title,
+    artDirection,
     aspectRatio,
     exportQuality,
     scenes: await Promise.all(
@@ -35,6 +37,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
         name: scene.name ?? `Scene ${index + 1}`,
         sources: scene.sources,
         imagePrompt: scene.imagePrompt,
+        artDirectionOverride: scene.artDirectionOverride,
         videoStart: scene.videoStart,
         videoEnd: scene.videoEnd,
         videoSpeed: scene.videoSpeed,
@@ -71,6 +74,7 @@ async function loadVisual(scene: {video?: string; image?: string}, load: LoadAss
 async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
   const {
     title,
+    artDirection,
     aspectRatio,
     exportQuality,
     scenes,
@@ -87,6 +91,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
   if (branding?.logo && !logo) throw new Error('The project brand logo is missing from assets/.');
   return {
     title,
+    artDirection,
     aspectRatio,
     exportQuality,
     scenes: await Promise.all(
@@ -105,6 +110,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
           name: scene.name ?? `Scene ${index + 1}`,
           sources: scene.sources,
           imagePrompt: scene.imagePrompt,
+          artDirectionOverride: scene.artDirectionOverride,
           videoStart: scene.videoStart,
           videoEnd: scene.videoEnd,
           videoSpeed: scene.videoSpeed,

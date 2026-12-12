@@ -119,16 +119,29 @@ function ReviewSceneFields({
       {animated && 'diagram' in scene ? (
         <DiagramFields id={id} diagram={scene.diagram} patch={patch} />
       ) : (
-        <Textarea
-          label="Visual prompt"
-          maxLength={4000}
-          minRows={2}
-          value={'imagePrompt' in scene ? scene.imagePrompt : ''}
-          onChange={(event) => {
-            const imagePrompt = event.currentTarget.value;
-            patch((current) => ('imagePrompt' in current ? {...current, imagePrompt} : current));
-          }}
-        />
+        <>
+          <Textarea
+            label="Visual prompt"
+            maxLength={4000}
+            minRows={2}
+            value={'imagePrompt' in scene ? scene.imagePrompt : ''}
+            onChange={(event) => {
+              const imagePrompt = event.currentTarget.value;
+              patch((current) => ('imagePrompt' in current ? {...current, imagePrompt} : current));
+            }}
+          />
+          <Textarea
+            label="Scene art direction override"
+            description="Leave blank to use the shared art direction."
+            maxLength={500}
+            minRows={2}
+            value={scene.artDirectionOverride ?? ''}
+            onChange={(event) => {
+              const artDirectionOverride = event.currentTarget.value;
+              patch((current) => ({...current, artDirectionOverride: artDirectionOverride || undefined}));
+            }}
+          />
+        </>
       )}
       <Textarea
         label="Sources and verification notes"
@@ -197,6 +210,19 @@ export function LocalReviewDialog({
               setReview((current) => current && {...current, board: {...current.board, title}});
             }}
           />
+          {review.format !== 'animated' && (
+            <Textarea
+              label="Shared art direction"
+              description="Used for every visual unless a scene has its own override."
+              maxLength={500}
+              minRows={2}
+              value={review.board.artDirection ?? ''}
+              onChange={(event) => {
+                const artDirection = event.currentTarget.value;
+                setReview((current) => current && {...current, board: {...current.board, artDirection}});
+              }}
+            />
+          )}
           {review.board.scenes.map((scene, index) => (
             <ReviewSceneFields
               key={review.sceneIds[index]}

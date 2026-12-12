@@ -14,7 +14,6 @@ import {
 } from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
 import {aspectRatioSchema, defaultAspectRatio} from '../src/scene-layout.ts';
-import {assetBlob} from './assets.ts';
 import type {Asset, Draft} from './model.ts';
 
 const maxFileBytes = 256 * 1024 * 1024;
@@ -28,6 +27,7 @@ const draftFile = z.object({
   format: z.literal('short-studio-draft'),
   version: projectVersion,
   title: z.string().max(200),
+  artDirection: z.string().trim().max(500).optional(),
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   exportQuality: exportQualitySchema.optional(),
   showCaptions: z.boolean().optional(),
@@ -43,6 +43,9 @@ const draftFile = z.object({
         narration: z.string().max(4000),
         sources: z.string().max(4000).optional(),
         imagePrompt: z.string().max(4000).optional(),
+        artDirectionOverride: z.string().trim().min(1).max(500).optional(),
+        targetSeconds: z.number().min(0.1).max(120).optional(),
+        speechSeconds: z.number().positive().max(120).optional(),
         kokoroVoice: kokoroVoiceSchema.optional(),
         videoStart: z.number().min(0).max(120).optional(),
         videoEnd: z.number().positive().max(120).optional(),
@@ -70,6 +73,7 @@ const draftFile = z.object({
 });
 
 export async function downloadDraft(draft: Draft) {
+  const {assetBlob} = await import('./assets.ts');
   let bytes = 0;
   async function encode(asset?: Asset) {
     if (!asset) return;
@@ -116,6 +120,7 @@ export async function openDraftFile(file: File): Promise<Draft> {
   const {
     scenes,
     title,
+    artDirection,
     aspectRatio,
     exportQuality,
     music,
@@ -147,6 +152,7 @@ export async function openDraftFile(file: File): Promise<Draft> {
   }
   return {
     title,
+    artDirection,
     aspectRatio,
     exportQuality,
     scenes: items,

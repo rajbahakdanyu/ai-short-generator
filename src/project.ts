@@ -38,11 +38,14 @@ export function captionIssue(
   if (cue.end > frames / FPS + 1e-8) return 'Caption ends after the scene.';
   if (index > 0 && cue.start < cues[index - 1].end) return 'Caption begins before the previous caption ends.';
 }
+export const artDirectionSchema = z.string().trim().max(500);
+export const artDirectionOverrideSchema = artDirectionSchema.min(1);
 export const sceneMetadata = z.object({
   name: sceneName,
   narration: narrationText,
   kokoroVoice: kokoroVoiceSchema.optional(),
   imagePrompt: promptText.optional(),
+  artDirectionOverride: artDirectionOverrideSchema.optional(),
   sources: z.string().max(4000).optional(),
   targetSeconds: z.number().min(0.1).max(120).optional(),
   speechSeconds: z.number().positive().max(120).optional(),
@@ -133,6 +136,7 @@ export const audioFilename = z.string().regex(/^scene-\d+\.wav$/);
 export const storyboardSchema = z.object({
   version: projectVersion,
   title: projectTitle,
+  artDirection: artDirectionSchema.optional(),
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   exportQuality: exportQualitySchema.optional(),
   showCaptions: z.boolean().optional(),
@@ -169,6 +173,7 @@ export const projectSchema = z
   .object({
     version: projectVersion,
     title: projectTitle,
+    artDirection: artDirectionSchema.optional(),
     aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
     exportQuality: exportQualitySchema.optional(),
     showCaptions: z.boolean().optional(),

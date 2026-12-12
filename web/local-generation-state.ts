@@ -17,7 +17,7 @@ export type LocalReview = {
   audience: 'general' | 'beginner' | 'intermediate';
 };
 type Manifest = LocalStoryboard & {
-  settings: Pick<LocalReview, 'format' | 'targetDurationSeconds' | 'audience'>;
+  settings: Pick<LocalReview, 'format' | 'targetDurationSeconds' | 'audience'> & {style: string};
 };
 
 export function useLocalGeneration({
@@ -80,6 +80,9 @@ export function useLocalGeneration({
         id,
         board: {
           title: manifest.title,
+          artDirection:
+            manifest.artDirection ??
+            (manifest.settings.format === 'illustrated' ? manifest.settings.style : undefined),
           scenes: manifest.scenes,
           pronunciations: manifest.pronunciations,
         },

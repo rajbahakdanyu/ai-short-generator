@@ -29,6 +29,8 @@ Choose a story structure (question, myth, example, or process) and optionally ed
 
 Local and paid topic planning also accept a total target duration. The planner divides that into editable per-scene budgets; after narration is recorded, Studio compares the measured speech duration with each budget. Budgets are guidance only: recordings are never silently cut off.
 
+Set a shared art direction when planning local or paid visuals, then add a per-scene override in storyboard review or the scene inspector. The shared direction and overrides travel with project exports and are applied when generating or regenerating visuals.
+
 **Want to explore first?** The editor opens with a narrated black-hole sample. Click Play in the preview to watch it, select a scene to edit it, or click **Export MP4** to render the current draft. To try just the editor and sample before downloading models, install Node.js, pnpm and FFmpeg, then run `pnpm install --frozen-lockfile` and `pnpm studio`. The first export may download the rendering browser.
 
 ### Make an animated developer explainer
@@ -189,6 +191,7 @@ pnpm generate --local-topic "How do fireflies glow?"
 
 The CLI prints the output path. Use `--target-duration 60 --scenes 4 --style "Watercolour" --kokoro-voice bf_emma` to customise generation, or add `--prepare-only` to stop before rendering.
 Use `--story-template myth --story-beats "State the claim. Check the evidence. Explain the correction."` to guide its outline.
+Paid CLI planning also accepts `--art-direction "Watercolor with a muted blue palette"`; local planning uses `--style` for its shared illustration direction.
 
 ### Switch models on your Mac
 

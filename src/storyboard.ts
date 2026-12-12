@@ -153,6 +153,7 @@ export async function buildStoryboard(
       scenes.push({
         name: scene.name,
         sources: scene.sources,
+        artDirectionOverride: scene.artDirectionOverride,
         narration: scene.narration,
         kokoroVoice: scene.kokoroVoice,
         imagePrompt: scene.imagePrompt,
@@ -177,6 +178,7 @@ export async function buildStoryboard(
       scenes.push({
         name: scene.name,
         sources: scene.sources,
+        artDirectionOverride: scene.artDirectionOverride,
         narration: scene.narration,
         kokoroVoice: scene.kokoroVoice,
         imagePrompt: scene.imagePrompt,
@@ -203,6 +205,7 @@ export async function buildStoryboard(
     await normalizeLogo(board.branding.logo, join(assets, branding.logo), signal);
   return {
     title: board.title,
+    artDirection: board.artDirection,
     aspectRatio: board.aspectRatio,
     exportQuality: board.exportQuality,
     scenes,

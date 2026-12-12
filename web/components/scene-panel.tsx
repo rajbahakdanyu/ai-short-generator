@@ -1,4 +1,4 @@
-import {ActionIcon, Button, NumberInput, Select, Switch, Tooltip} from '@mantine/core';
+import {ActionIcon, Button, NumberInput, Select, Switch, Textarea, Tooltip} from '@mantine/core';
 import {Film, Image as ImageIcon, Layers, Music2, Plus, X} from 'lucide-react';
 import {memo, useRef} from 'react';
 import {defaultMusicVolume} from '../../src/audio-mix.ts';
@@ -174,6 +174,17 @@ export function ScenePanel({
         onChange={(value) => {
           const parsed = aspectRatioSchema.safeParse(value);
           if (parsed.success) setDraft((current) => ({...current, aspectRatio: parsed.data}));
+        }}
+      />
+      <Textarea
+        mx="md"
+        label="Shared art direction"
+        description="Used for generated visuals unless a scene has its own override."
+        maxLength={500}
+        value={draft.artDirection ?? ''}
+        onChange={(event) => {
+          const artDirection = event.currentTarget.value;
+          setDraft((current) => ({...current, artDirection: artDirection || undefined}));
         }}
       />
       <ExportQualitySettings

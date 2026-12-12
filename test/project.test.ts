@@ -10,6 +10,7 @@ import {downloadAsset} from '../src/providers/asset-download.ts';
 import {paidProviders} from '../src/providers/config.ts';
 import {readProviderBytes} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
+import {openDraftFile} from '../web/draft-file.ts';
 import {importFolder} from '../web/project-import.ts';
 import {
   applyBrandKit,
@@ -463,7 +464,15 @@ test('reopening a prepared project preserves project-wide settings without remov
   const audioMix = {enabled: true, narrationVolume: 0.75, duckMusic: false};
   const project = {
     title: 'Clean video',
-    scenes: [{...scene, targetSeconds: 8, speechSeconds: 9}],
+    artDirection: 'Soft watercolor with a muted blue palette.',
+    scenes: [
+      {
+        ...scene,
+        targetSeconds: 8,
+        speechSeconds: 9,
+        artDirectionOverride: 'Use charcoal linework for this scene.',
+      },
+    ],
     showCaptions: false,
     captionStyle,
     audioMix,
@@ -484,11 +493,43 @@ test('reopening a prepared project preserves project-wide settings without remov
   assert.deepEqual(imported.scenes[0].captions, scene.captions);
   assert.equal(imported.scenes[0].targetSeconds, 8);
   assert.equal(imported.scenes[0].speechSeconds, 9);
+  assert.equal(imported.artDirection, project.artDirection);
+  assert.equal(imported.scenes[0].artDirectionOverride, 'Use charcoal linework for this scene.');
   const parsed = projectSchema.parse(project);
   assert.equal(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).showCaptions, false);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).captionStyle, captionStyle);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).audioMix, audioMix);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).pronunciations, pronunciations);
+});
+
+test('opening an editable draft preserves shared and per-scene generation metadata', async () => {
+  const draft = await openDraftFile(
+    new File(
+      [
+        JSON.stringify({
+          format: 'short-studio-draft',
+          version: 1,
+          title: 'Editable draft',
+          artDirection: 'Soft watercolor.',
+          scenes: [
+            {
+              id: '123e4567-e89b-42d3-a456-426614174000',
+              name: 'Opening',
+              narration: 'Hello world.',
+              artDirectionOverride: 'Charcoal outlines.',
+              targetSeconds: 8,
+              speechSeconds: 9,
+            },
+          ],
+        }),
+      ],
+      'draft.json',
+    ),
+  );
+  assert.equal(draft.artDirection, 'Soft watercolor.');
+  assert.equal(draft.scenes[0].artDirectionOverride, 'Charcoal outlines.');
+  assert.equal(draft.scenes[0].targetSeconds, 8);
+  assert.equal(draft.scenes[0].speechSeconds, 9);
 });
 
 test('captions must be ordered, non-overlapping, and within the scene', () => {

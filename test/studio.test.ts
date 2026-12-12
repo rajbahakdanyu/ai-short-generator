@@ -119,6 +119,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         topic: 'Test',
         storyTemplate: 'myth',
         storyBeats: 'State the claim. Compare with evidence. Share the correction.',
+        artDirection: 'Soft watercolor, muted blue palette, delicate ink outlines.',
         targetDurationSeconds: 60,
         selection,
       }),
@@ -127,7 +128,9 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.match(scriptPrompt, /common misconception/);
     assert.match(scriptPrompt, /State the claim\. Compare with evidence\./);
     assert.match(scriptPrompt, /60 seconds of spoken narration/);
+    assert.match(scriptPrompt, /Soft watercolor, muted blue palette, delicate ink outlines\./);
     const plannedBoard = (await request(`jobs/${plan.id}/draft`)).manifest;
+    assert.equal(plannedBoard.artDirection, 'Soft watercolor, muted blue palette, delicate ink outlines.');
     assert.deepEqual(
       plannedBoard.scenes.map((scene: {targetSeconds?: number}) => scene.targetSeconds),
       [30, 30],
@@ -135,7 +138,13 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal((await fetch(`${base}/jobs/${plan.id}/captions.vtt`)).status, 404);
 
     const pronunciations = [{text: 'First', sayAs: 'Furst'}];
-    const approvedBoard = {...plannedBoard, pronunciations};
+    const approvedBoard = {
+      ...plannedBoard,
+      pronunciations,
+      scenes: plannedBoard.scenes.map((scene: {name: string}, index: number) =>
+        index === 0 ? {...scene, artDirectionOverride: 'Charcoal outlines for this scene.'} : scene,
+      ),
+    };
     const form = new FormData();
     form.set(
       'request',
@@ -203,12 +212,41 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(manifest.scenes[0].narration, 'First scene.');
     assert.equal(manifest.scenes[0].targetSeconds, 30);
     assert.ok(manifest.scenes[0].speechSeconds > 0);
+    assert.equal(manifest.artDirection, 'Soft watercolor, muted blue palette, delicate ink outlines.');
+    assert.equal(manifest.scenes[0].artDirectionOverride, 'Charcoal outlines for this scene.');
     assert.equal(
       manifest.scenes[0].captions.map((cue: {text: string}) => cue.text).join(' '),
       'First scene.',
     );
     assert.deepEqual(manifest.pronunciations, pronunciations);
     assert.deepEqual([...imageCalls.values()], [1, 1]);
+    assert.ok(
+      [...imageCalls.keys()].some((prompt) => prompt.startsWith('Charcoal outlines for this scene.')),
+    );
+    assert.ok(
+      [...imageCalls.keys()].some((prompt) =>
+        prompt.startsWith('Soft watercolor, muted blue palette, delicate ink outlines.'),
+      ),
+    );
+    const regenerated = await fetch(`${base}/scene-visual`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        consent: true,
+        kind: 'image',
+        prompt: 'A small observatory under the night sky.',
+        sharedArtDirection: 'Global oil painting.',
+        artDirectionOverride: 'Override in charcoal.',
+        selection: config,
+      }),
+    });
+    assert.equal(regenerated.status, 200);
+    await regenerated.arrayBuffer();
+    assert.ok(
+      [...imageCalls.keys()].some((prompt) =>
+        prompt.startsWith('Override in charcoal. A small observatory under the night sky.'),
+      ),
+    );
     assert.equal(voiceCalls.get('Furst scene.'), 1);
     assert.equal(voiceCalls.get('First scene.'), undefined);
     assert.equal(voiceCalls.get('Second scene.'), 2);
@@ -233,6 +271,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       'storyboard',
       JSON.stringify({
         title: 'Round trip',
+        artDirection: manifest.artDirection,
         aspectRatio: 'square',
         exportQuality,
         musicVolume: 0.25,
@@ -270,6 +309,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(result.hasVideo, true);
     assert.equal(result.hasDraft, true);
     const draft = (await request(`jobs/${exported.id}/draft`)).manifest;
+    assert.equal(draft.artDirection, manifest.artDirection);
     assert.deepEqual(draft.scenes[0], {
       ...manifest.scenes[0],
       frames: 36,

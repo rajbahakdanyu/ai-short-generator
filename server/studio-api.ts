@@ -19,6 +19,7 @@ import {generateImage} from '../src/providers/image.ts';
 import {generateClip} from '../src/providers/video.ts';
 import {generateNarration} from '../src/storyboard.ts';
 import {subtitleText} from '../src/subtitles.ts';
+import {visualGenerationPrompt} from '../src/visual-prompt.ts';
 import {isLocalRequest, json, mediaType, readJson, serveMedia} from './http.ts';
 import {createJobRunner, type PendingJob} from './job-runner.ts';
 import {
@@ -212,7 +213,13 @@ async function previewVoice(req: IncomingMessage, res: ServerResponse) {
 }
 
 async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) {
-  const {kind, prompt, selection, videoKey} = sceneVisualRequest.parse(await readJson(req));
+  const {kind, prompt, sharedArtDirection, artDirectionOverride, selection, videoKey} =
+    sceneVisualRequest.parse(await readJson(req));
+  const visualPrompt = visualGenerationPrompt({
+    imagePrompt: prompt,
+    sharedArtDirection,
+    artDirectionOverride,
+  });
   const controller = new AbortController();
   const cancel = () => controller.abort();
   res.once('close', cancel);
@@ -220,7 +227,7 @@ async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) 
   try {
     if (kind === 'image') {
       const config = paidImageProvider(selection);
-      const image = await generateImage({...config, signal: controller.signal}, prompt);
+      const image = await generateImage({...config, signal: controller.signal}, visualPrompt);
       controller.signal.throwIfAborted();
       const contentType = image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
         ? 'image/png'
@@ -237,7 +244,7 @@ async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) 
     }
     const key = videoKey ?? setting('FAL_KEY');
     if (!key) throw new Error('Enter a fal API key to regenerate this clip.');
-    const clip = await generateClip(key, prompt, join(directory, 'request'), {
+    const clip = await generateClip(key, visualPrompt, join(directory, 'request'), {
       signal: controller.signal,
     });
     controller.signal.throwIfAborted();

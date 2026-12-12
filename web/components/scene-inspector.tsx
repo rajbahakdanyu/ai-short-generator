@@ -605,6 +605,16 @@ export function SceneInspector({
           autosize
           onChange={(event) => patch({imagePrompt: event.currentTarget.value || undefined})}
         />
+        <Textarea
+          label="Scene art direction override"
+          description="Leave blank to use the shared art direction."
+          value={scene.artDirectionOverride ?? ''}
+          maxLength={500}
+          minRows={2}
+          maxRows={4}
+          autosize
+          onChange={(event) => patch({artDirectionOverride: event.currentTarget.value || undefined})}
+        />
         <div className="field-block narration">
           <Textarea
             label={

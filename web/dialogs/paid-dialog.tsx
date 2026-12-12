@@ -45,6 +45,7 @@ export function PaidDialog({
   const [videoKey, setVideoKey] = useState('');
   const [storyTemplate, setStoryTemplate] = useState<StoryTemplate>('question');
   const [storyBeats, setStoryBeats] = useState('');
+  const [artDirection, setArtDirection] = useState('');
   const [targetDurationSeconds, setTargetDurationSeconds] = useState(45);
   const [reviewed, setReviewed] = useState(false);
   const [resumeLimit, setResumeLimit] = useState(spendingLimit);
@@ -96,6 +97,7 @@ export function PaidDialog({
               topic: topic.trim(),
               storyTemplate: !resume && mode === 'plan' ? storyTemplate : undefined,
               storyBeats: !resume && mode === 'plan' ? storyBeats.trim() || undefined : undefined,
+              artDirection: !resume && mode === 'plan' ? artDirection.trim() || undefined : undefined,
               targetDurationSeconds: !resume && mode === 'plan' ? targetDurationSeconds : undefined,
               mode,
               video: !resume && mode !== 'plan' && video,
@@ -104,11 +106,21 @@ export function PaidDialog({
                 !resume && mode !== 'plan'
                   ? {
                       title: draft.title,
+                      artDirection: draft.artDirection,
                       scenes: draft.scenes.map(
-                        ({name, narration, imagePrompt, sources, targetSeconds, speechSeconds}) => ({
+                        ({
                           name,
                           narration,
                           imagePrompt,
+                          artDirectionOverride,
+                          sources,
+                          targetSeconds,
+                          speechSeconds,
+                        }) => ({
+                          name,
+                          narration,
+                          imagePrompt,
+                          artDirectionOverride,
                           sources,
                           targetSeconds,
                           speechSeconds,
@@ -157,6 +169,13 @@ export function PaidDialog({
                 maxLength={1000}
                 value={storyBeats}
                 onChange={(event) => setStoryBeats(event.currentTarget.value)}
+              />
+              <Textarea
+                label="Shared art direction"
+                description="Used for every visual unless a scene has its own override."
+                maxLength={500}
+                value={artDirection}
+                onChange={(event) => setArtDirection(event.currentTarget.value)}
               />
             </>
           )}
