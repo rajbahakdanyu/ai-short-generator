@@ -9,11 +9,13 @@ import {
   Select,
   Stack,
   Text,
+  Textarea,
   TextInput,
 } from '@mantine/core';
 import {Sparkles} from 'lucide-react';
 import {type Dispatch, type SetStateAction, useState} from 'react';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
+import {type StoryTemplate, storyTemplateOptions, storyTemplateSchema} from '../../src/story-templates.ts';
 import type {Draft, PaidInput} from '../model.ts';
 import {cleanSelection, missingEndpointKey, ProviderFields, type Stage} from './provider-fields.tsx';
 
@@ -41,6 +43,8 @@ export function PaidDialog({
   const [soundtrack, setSoundtrack] = useState<File | null>(null);
   const [video, setVideo] = useState(false);
   const [videoKey, setVideoKey] = useState('');
+  const [storyTemplate, setStoryTemplate] = useState<StoryTemplate>('question');
+  const [storyBeats, setStoryBeats] = useState('');
   const [reviewed, setReviewed] = useState(false);
   const [resumeLimit, setResumeLimit] = useState(spendingLimit);
   const [useBudget, setUseBudget] = useState(false);
@@ -89,6 +93,8 @@ export function PaidDialog({
           submit(
             {
               topic: topic.trim(),
+              storyTemplate: !resume && mode === 'plan' ? storyTemplate : undefined,
+              storyBeats: !resume && mode === 'plan' ? storyBeats.trim() || undefined : undefined,
               mode,
               video: !resume && mode !== 'plan' && video,
               videoKey: videoKey.trim() || undefined,
@@ -114,13 +120,32 @@ export function PaidDialog({
       >
         <Stack gap="md">
           {!resume && mode === 'plan' && (
-            <TextInput
-              label="Topic"
-              placeholder="Why do black holes look bright?"
-              value={topic}
-              maxLength={4000}
-              onChange={(event) => setTopic(event.currentTarget.value)}
-            />
+            <>
+              <TextInput
+                label="Topic"
+                placeholder="Why do black holes look bright?"
+                value={topic}
+                maxLength={4000}
+                onChange={(event) => setTopic(event.currentTarget.value)}
+              />
+              <Select
+                label="Story structure"
+                data={storyTemplateOptions}
+                value={storyTemplate}
+                allowDeselect={false}
+                onChange={(value) => {
+                  const parsed = storyTemplateSchema.safeParse(value);
+                  if (parsed.success) setStoryTemplate(parsed.data);
+                }}
+              />
+              <Textarea
+                label="Edit the story beats"
+                description="Optional. These beats guide a new storyboard; they never overwrite reviewed scenes."
+                maxLength={1000}
+                value={storyBeats}
+                onChange={(event) => setStoryBeats(event.currentTarget.value)}
+              />
+            </>
           )}
           {!resume && (
             <Select

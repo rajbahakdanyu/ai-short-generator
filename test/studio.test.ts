@@ -25,6 +25,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
   const directory = await mkdtemp(join(tmpdir(), 'short-studio-test-'));
   let studio: ViteDevServer | undefined;
   let failVoice = true;
+  let scriptPrompt = '';
   const imageCalls = new Map<string, number>();
   const voiceCalls = new Map<string, number>();
   const board = {
@@ -48,8 +49,10 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     for await (const chunk of req) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString());
     res.setHeader('Content-Type', 'application/json');
-    if (req.url === '/chat/completions')
+    if (req.url === '/chat/completions') {
+      scriptPrompt = body.messages[0].content;
       return res.end(JSON.stringify({choices: [{message: {content: JSON.stringify(board)}}]}));
+    }
     if (req.url === '/images/generations') {
       const prompt = String(body.prompt);
       imageCalls.set(prompt, (imageCalls.get(prompt) ?? 0) + 1);
@@ -111,9 +114,17 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     const plan = await request('paid', {
       method: 'POST',
       headers,
-      body: JSON.stringify({mode: 'plan', topic: 'Test', selection}),
+      body: JSON.stringify({
+        mode: 'plan',
+        topic: 'Test',
+        storyTemplate: 'myth',
+        storyBeats: 'State the claim. Compare with evidence. Share the correction.',
+        selection,
+      }),
     });
     assert.equal((await waitFor(plan.id, 'Complete')).hasCaptions, false);
+    assert.match(scriptPrompt, /common misconception/);
+    assert.match(scriptPrompt, /State the claim\. Compare with evidence\./);
     assert.deepEqual((await request(`jobs/${plan.id}/draft`)).manifest, board);
     assert.equal((await fetch(`${base}/jobs/${plan.id}/captions.vtt`)).status, 404);
 

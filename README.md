@@ -25,6 +25,8 @@ pnpm studio
 
 **3. Generate a video.** Click **Start with a topic** in the welcome panel, or choose **Generate → Local generation**. Try “How do fireflies glow?” Choose a target duration and audience, confirm that you will fact-check the narration, then click **Create storyboard to review**. Edit the script, visual prompts, or diagram details before generating media. To keep the previous one-step workflow, choose **Skip review and generate MP4** instead. Local models can state incorrect facts, and Studio does not verify claims, so review the script before you publish. When the render finishes, click **Download MP4**. You can find the result again under **Generate → Generation history**.
 
+Choose a story structure (question, myth, example, or process) and optionally edit its beat guidance before planning. These controls affect new storyboards only; reviewed scenes remain editable and are not changed when you switch or cancel.
+
 **Want to explore first?** The editor opens with a narrated black-hole sample. Click Play in the preview to watch it, select a scene to edit it, or click **Export MP4** to render the current draft. To try just the editor and sample before downloading models, install Node.js, pnpm and FFmpeg, then run `pnpm install --frozen-lockfile` and `pnpm studio`. The first export may download the rendering browser.
 
 ### Make an animated developer explainer
@@ -184,6 +186,7 @@ pnpm generate --local-topic "How do fireflies glow?"
 ```
 
 The CLI prints the output path. Use `--scenes 4 --style "Watercolour" --kokoro-voice bf_emma` to customise generation, or add `--prepare-only` to stop before rendering.
+Use `--story-template myth --story-beats "State the claim. Check the evidence. Explain the correction."` to guide its outline.
 
 ### Switch models on your Mac
 
@@ -278,6 +281,8 @@ IMAGE_MODEL=xai/grok-imagine-image
 VOICE_PROVIDER=kokoro
 ```
 
+Studio and the CLI also support editable question, myth, example, and process beat structures for topic-based storyboard planning. Changing the selected structure does not modify an existing reviewed storyboard.
+
 Run `pnpm setup:voice` once for Kokoro, then generate the Short:
 
 ```sh
@@ -313,6 +318,8 @@ Add `--plan-only` to call only the script provider and write a storyboard with i
 ```sh
 pnpm generate --paid-topic "Why does the Moon look bigger near the horizon?" --plan-only
 ```
+
+Add `--story-template process` and optional `--story-beats "Starting point. Key stages. Result."` to guide a paid storyboard. Studio exposes the same controls before submitting the script request.
 
 Add your own images or MP4 clips to that storyboard and finish with `--storyboard` or open the folder in Studio. Add `--prepare-only` to the full paid command to generate images and narration and stop before rendering. The CLI paid route generates still illustrations. To recover a paid CLI run with a saved storyboard, use `pnpm generate --resume-paid output/your-project` with the original provider settings. Captions and rendering run locally in every mode. Studio only calls paid APIs when you submit **Generate from topic**. The demo, storyboard, and rerender commands make no paid API calls.
 

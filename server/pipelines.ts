@@ -11,6 +11,7 @@ import {buildPaidShort, type paidBoardSchema} from '../src/paid.ts';
 import {projectSchema} from '../src/project.ts';
 import type {PaidProviders} from '../src/providers/config.ts';
 import {renderShort} from '../src/render.ts';
+import type {StoryTemplate} from '../src/story-templates.ts';
 import {buildStoryboard, readStoryboard} from '../src/storyboard.ts';
 import {estimatedSpend, type Job, jobDirectory, saveJob} from './jobs.ts';
 import {exportRequest} from './requests.ts';
@@ -103,7 +104,13 @@ async function prepareMusic(
 }
 
 export async function queuePaid(
-  input: {mode: NonNullable<Job['paid']>['mode']; topic?: string; board?: z.infer<typeof paidBoardSchema>},
+  input: {
+    mode: NonNullable<Job['paid']>['mode'];
+    topic?: string;
+    storyTemplate?: StoryTemplate;
+    storyBeats?: string;
+    board?: z.infer<typeof paidBoardSchema>;
+  },
   providers: PaidProviders,
   job: Job,
   id: string,
@@ -133,6 +140,8 @@ export async function queuePaid(
   const result = await buildPaidShort(providers, input.topic ?? '', directory, {
     signal,
     videoKey,
+    storyTemplate: input.storyTemplate,
+    storyBeats: input.storyBeats,
     approvedBoard: input.board,
     async beforeRequest(stage) {
       signal.throwIfAborted();

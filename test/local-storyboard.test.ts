@@ -32,6 +32,8 @@ test('local storyboard validation follows the selected format and scene count', 
   assert.deepEqual(localStoryboardSchema(animatedSettings).parse(animated), animated);
   assert.throws(() => localStoryboardSchema(animatedSettings).parse(illustrated));
   assert.throws(() => localSettings.parse({targetDurationSeconds: 10}));
+  assert.throws(() => localSettings.parse({storyTemplate: 'unknown'}));
+  assert.throws(() => localSettings.parse({storyBeats: 'x'.repeat(1001)}));
 });
 
 function serverAddress(server: {address(): unknown}) {
@@ -106,6 +108,8 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
       scenes: 1,
       targetDurationSeconds: 60,
       audience: 'beginner',
+      storyTemplate: 'myth',
+      storyBeats: 'State the belief. Check evidence. Explain the accurate takeaway.',
     });
     const planned = await request('local', {
       ...settings,
@@ -124,6 +128,10 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
     assert.match(
       await readFile(join(directory, 'prompt.txt'), 'utf8'),
       /beginners with no assumed background knowledge/,
+    );
+    assert.match(
+      await readFile(join(directory, 'prompt.txt'), 'utf8'),
+      /State the belief\. Check evidence\./,
     );
 
     const invalid = await request('local', {

@@ -11,12 +11,13 @@ import {buildPaidShort} from './paid.ts';
 import {FPS, projectSchema} from './project.ts';
 import {paidProviders} from './providers/config.ts';
 import {renderShort} from './render.ts';
+import {storyBeatsSchema, storyTemplateSchema} from './story-templates.ts';
 import {buildStoryboard, readStoryboard} from './storyboard.ts';
 
 const usage = `Usage
-  pnpm generate --local-topic "Your topic" [--format illustrated|animated] [--scenes 1-6] [--style "Watercolour"] [--kokoro-voice ID] [--script-model FILE] [--image-model DIR] [--image-preset turbo|standard|sdxl] [--voice-model FILE] [--voice-bank FILE] [--prepare-only]
+  pnpm generate --local-topic "Your topic" [--story-template question|myth|case-study|process] [--story-beats "Beat one. Beat two."] [--format illustrated|animated] [--scenes 1-6] [--style "Watercolour"] [--kokoro-voice ID] [--script-model FILE] [--image-model DIR] [--image-preset turbo|standard|sdxl] [--voice-model FILE] [--voice-bank FILE] [--prepare-only]
   pnpm generate --storyboard path/to/storyboard.json [--music path/to/track.mp3] [--prepare-only]
-  pnpm generate --paid-topic "Your topic" [--music path/to/track.mp3] [--prepare-only]
+  pnpm generate --paid-topic "Your topic" [--story-template question|myth|case-study|process] [--story-beats "Beat one. Beat two."] [--music path/to/track.mp3] [--prepare-only]
   pnpm generate --paid-topic "Your topic" --plan-only
   pnpm generate --resume-paid output/your-project [--prepare-only]
   pnpm generate --demo [--music path/to/track.mp3] [--prepare-only]
@@ -36,6 +37,8 @@ async function main() {
       'image-preset': {type: 'string'},
       format: {type: 'string'},
       style: {type: 'string'},
+      'story-template': {type: 'string'},
+      'story-beats': {type: 'string'},
       demo: {type: 'boolean'},
       storyboard: {type: 'string'},
       'local-topic': {type: 'string'},
@@ -70,6 +73,7 @@ async function main() {
         values['voice-model'] !== undefined ||
         values['voice-bank'] !== undefined ||
         values['image-preset'] !== undefined)) ||
+    (!local && !topic && (values['story-template'] !== undefined || values['story-beats'] !== undefined)) ||
     (planOnly && !topic) ||
     (values['prepare-only'] && (planOnly || values.render)) ||
     ((values.render || planOnly || resume) && values.music !== undefined)
@@ -138,9 +142,15 @@ async function main() {
         voiceModel: values['voice-model'],
         voiceBank: values['voice-bank'],
         imagePreset: localSettings.shape.imagePreset.parse(values['image-preset']),
+        storyTemplate: storyTemplateSchema.parse(values['story-template']),
+        storyBeats:
+          values['story-beats'] === undefined ? undefined : storyBeatsSchema.parse(values['story-beats']),
       })
     : provider
       ? await buildPaidShort(provider, topic ?? '', directory, {
+          storyTemplate: storyTemplateSchema.parse(values['story-template']),
+          storyBeats:
+            values['story-beats'] === undefined ? undefined : storyBeatsSchema.parse(values['story-beats']),
           async report(detail) {
             console.log(detail);
           },

@@ -9,6 +9,7 @@ import {generateImage} from './providers/image.ts';
 import {generateScript} from './providers/script.ts';
 import {generateClip} from './providers/video.ts';
 import {generateVoice} from './providers/voice.ts';
+import {type StoryTemplate, storyTemplateInstruction} from './story-templates.ts';
 import {generateNarration, kokoroRuntime} from './storyboard.ts';
 
 export const paidBoardSchema = z.object({
@@ -28,12 +29,20 @@ type GenerationOptions = {
   videoKey?: string;
   signal?: AbortSignal;
   approvedBoard?: z.infer<typeof paidBoardSchema>;
+  storyTemplate?: StoryTemplate;
+  storyBeats?: string;
 };
 
-async function generateBoard(script: RemoteConfig, topic: string) {
+async function generateBoard(
+  script: RemoteConfig,
+  topic: string,
+  storyTemplate: StoryTemplate,
+  storyBeats?: string,
+) {
   const system = [
     'Write an accurate English educational Short with eight scenes and approximately 100 spoken words total.',
-    'Open with a concrete question or surprising fact, then resolve it. Skip intros and calls to subscribe.',
+    'Begin with a concise hook that fits the selected story structure. Skip intros and calls to subscribe.',
+    storyTemplateInstruction(storyTemplate, storyBeats),
     'Return only a JSON object of the shape {"title":"...","scenes":[{"name":"...","narration":"...","imagePrompt":"..."}]}.',
     'Each narration is spoken text. Each image prompt describes a distinct portrait visual for that beat.',
     'Vary framing and composition across scenes while keeping the visual palette consistent.',
@@ -52,7 +61,15 @@ export async function buildPaidShort(
   {script, image, voice}: PaidProviders,
   topic: string,
   directory: string,
-  {report, videoKey, signal, approvedBoard, beforeRequest}: GenerationOptions = {},
+  {
+    report,
+    videoKey,
+    signal,
+    approvedBoard,
+    beforeRequest,
+    storyTemplate = 'question',
+    storyBeats,
+  }: GenerationOptions = {},
 ): Promise<Project | string> {
   if (voice?.provider === 'kokoro') await kokoroRuntime();
   const storyboardFile = join(directory, 'storyboard.json');
@@ -65,7 +82,7 @@ export async function buildPaidShort(
     else {
       if (!script) throw new Error('Select a script provider to create the storyboard.');
       await beforeRequest?.('script');
-      board = await generateBoard({...script, signal}, topic);
+      board = await generateBoard({...script, signal}, topic, storyTemplate, storyBeats);
     }
     await writeJson(storyboardFile, board);
   }

@@ -1,6 +1,7 @@
 import {Button, Checkbox, Modal, NativeSelect, NumberInput, Tabs, Textarea, TextInput} from '@mantine/core';
 import {kokoroVoices} from '../../src/kokoro-voices.ts';
 import {localModelDefaults} from '../../src/local-settings.ts';
+import {storyTemplateOptions, storyTemplateSchema} from '../../src/story-templates.ts';
 import type {LocalGeneration} from '../local-generation-state.ts';
 
 type Settings = LocalGeneration['settings'];
@@ -84,6 +85,25 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
           }
         />
       </div>
+      <NativeSelect
+        label="Story structure"
+        data={storyTemplateOptions}
+        value={settings.storyTemplate ?? 'question'}
+        onChange={(event) => {
+          const parsed = storyTemplateSchema.safeParse(event.currentTarget.value);
+          if (parsed.success) setSettings({...settings, storyTemplate: parsed.data});
+        }}
+      />
+      <Textarea
+        label="Edit the story beats"
+        description="Optional. These beats guide new storyboards; they never overwrite a reviewed storyboard."
+        maxLength={1000}
+        value={settings.storyBeats ?? ''}
+        onChange={(event) => {
+          const storyBeats = event.currentTarget.value;
+          setSettings({...settings, storyBeats: storyBeats.trim() ? storyBeats : undefined});
+        }}
+      />
       <div className="generation-pair">
         <NativeSelect
           label="Narrator"

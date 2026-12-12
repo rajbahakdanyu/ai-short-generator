@@ -335,6 +335,13 @@ exporter. Font and artwork redistribution must respect their licences.
 Depends on storyboard review, Phase 2 scene versions, and spending controls for
 paid variants. #37's ledger should precede paid multi-candidate generation.
 
+**Completed: #12, editable story structures.** Local and paid topic planning
+offer question-to-explanation, myth-to-evidence, example-to-lesson, and
+process-in-sequence templates, plus bounded editable beat guidance in Studio and
+the CLI. Structure instructions guide new scripts rather than supplying fixed
+copy; generated storyboards remain editable, and changing or cancelling the
+planning controls does not rewrite a reviewed storyboard.
+
 | Idea | Work                        | Completion criteria                                                                                                                             |
 | ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                |

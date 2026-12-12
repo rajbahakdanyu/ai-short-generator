@@ -20,6 +20,7 @@ import {normalizeSpeech} from './media.ts';
 import {narrationText} from './project.ts';
 import {applyPronunciations} from './pronunciation.ts';
 import {renderDiagrams} from './render.ts';
+import {storyTemplateInstruction} from './story-templates.ts';
 import {buildStoryboard, generateNarration, readStoryboard} from './storyboard.ts';
 
 const execute = promisify(execFile);
@@ -98,7 +99,7 @@ export async function planLocalTopic(
     beginner: 'beginners with no assumed background knowledge',
     intermediate: 'an audience familiar with the basics',
   }[settings.audience];
-  const prompt = `Write a short educational video about ${localTopic.parse(topic)} for ${audience}. Target about ${settings.targetDurationSeconds} seconds of spoken narration. Give it a title and exactly ${settings.scenes} scenes. Each narration is one clear, accurate spoken sentence. ${visualInstruction} Return JSON only.`;
+  const prompt = `Write a short educational video about ${localTopic.parse(topic)} for ${audience}. Target about ${settings.targetDurationSeconds} seconds of spoken narration. Give it a title and exactly ${settings.scenes} scenes. ${storyTemplateInstruction(settings.storyTemplate, settings.storyBeats)} Each narration is one clear, accurate spoken sentence. ${visualInstruction} Return JSON only.`;
   report(`Writing the script with ${basename(weights)}`);
   const {stdout} = await execute(
     'llama-completion',
