@@ -106,6 +106,19 @@ export const paidRequest = z.object({
 });
 export type PaidRequest = z.infer<typeof paidRequest>;
 
+export const paidPreflightRequest = z
+  .object({
+    mode: z.enum(['plan', 'prepare', 'export']),
+    video: z.boolean().default(false),
+    sceneCount: z.number().int().min(1).max(8),
+    videoKey: z.string().trim().min(1).max(1500).optional(),
+    selection: paidRequest.shape.selection,
+  })
+  .refine(
+    ({mode, video}) => mode !== 'plan' || !video,
+    'Storyboard-only preflight cannot include video generation.',
+  );
+
 export const localMode = z.object({mode: z.enum(['direct', 'plan', 'prepare'])});
 export const localGenerationRequest = localSettings.extend({
   topic: localTopic,

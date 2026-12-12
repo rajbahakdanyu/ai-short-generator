@@ -53,6 +53,7 @@ import {
   localGenerationRequest,
   localMode,
   localPrepareRequest,
+  paidPreflightRequest,
   paidRequest,
   rewriteRequest,
   sceneVisualRequest,
@@ -214,6 +215,80 @@ async function previewVoice(req: IncomingMessage, res: ServerResponse) {
   } finally {
     await rm(directory, {recursive: true, force: true});
   }
+}
+
+function preflightStage(
+  capability: string,
+  provider: string,
+  model: string | undefined,
+  endpoint: string,
+  operations: number,
+) {
+  const {hostname} = new URL(endpoint);
+  const destination = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ? 'local' : 'remote';
+  return {capability, provider, model, endpointHost: hostname, destination, operations};
+}
+
+async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
+  const input = paidPreflightRequest.parse(await readJson(req));
+  const providers = paidProviders(input.mode === 'plan', input.selection, input.video, input.mode !== 'plan');
+  const stages = [];
+  if (providers.script)
+    stages.push(
+      preflightStage(
+        'Storyboard writing',
+        providers.script.provider,
+        providers.script.model,
+        providers.script.endpoint,
+        1,
+      ),
+    );
+  if (providers.image)
+    stages.push(
+      preflightStage(
+        'Scene image generation',
+        providers.image.provider,
+        providers.image.model,
+        providers.image.endpoint,
+        input.sceneCount,
+      ),
+    );
+  if (input.video) {
+    if (!(input.videoKey ?? setting('FAL_KEY'))) throw new Error('Enter a fal API key or set FAL_KEY.');
+    stages.push(
+      preflightStage('Scene video generation', 'fal', 'WAN 2.7', 'https://fal.run', input.sceneCount),
+    );
+  }
+  if (providers.voice) {
+    if (providers.voice.provider === 'kokoro') {
+      stages.push(
+        preflightStage(
+          'Local narration synthesis',
+          'kokoro',
+          providers.voice.voice,
+          'http://localhost',
+          input.sceneCount,
+        ),
+      );
+    } else {
+      stages.push(
+        preflightStage(
+          'Narration synthesis',
+          providers.voice.provider,
+          providers.voice.model,
+          providers.voice.endpoint,
+          input.sceneCount,
+        ),
+      );
+    }
+  }
+  json(res, 200, {
+    stages,
+    reuse:
+      input.mode === 'plan'
+        ? 'This run creates a storyboard only; media generation happens after review.'
+        : 'A new run regenerates scene media; resuming this job reuses completed scenes and downloaded assets.',
+  });
 }
 
 const maxReferenceImageBytes = 10 * 1024 * 1024;
@@ -492,6 +567,7 @@ export function studioApi(): Plugin {
     if (path === '/api/studio/audio-mix') return preview(req, res, previewAudioMix);
     if (path === '/api/studio/rewrite') return preview(req, res, rewriteSelection);
     if (path === '/api/studio/hooks') return preview(req, res, hookAlternatives);
+    if (path === '/api/studio/preflight') return paidPreflight(req, res);
     if (path === '/api/studio/scene-visual') return preview(req, res, regenerateSceneVisual);
     if (path === '/api/studio/local') return launch(res, () => startLocal(req));
     if (path === '/api/studio/paid') return launch(res, () => startPaid(req));

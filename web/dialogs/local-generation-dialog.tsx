@@ -1,4 +1,15 @@
-import {Button, Checkbox, Modal, NativeSelect, NumberInput, Tabs, Textarea, TextInput} from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Modal,
+  NativeSelect,
+  NumberInput,
+  Tabs,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import {kokoroVoices} from '../../src/kokoro-voices.ts';
 import {localModelDefaults} from '../../src/local-settings.ts';
 import {storyTemplateOptions, storyTemplateSchema} from '../../src/story-templates.ts';
@@ -149,6 +160,27 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
         checked={factChecked}
         onChange={(event) => local.setFactChecked(event.currentTarget.checked)}
       />
+      <Alert color="blue" title="Preflight · local models only">
+        <Text size="sm">
+          Create storyboard: 1 local script generation; no media or MP4 is generated yet. Skip review: 1
+          script generation, {settings.scenes} scene{settings.scenes === 1 ? '' : 's'} of{' '}
+          {illustrated ? 'local illustrations' : 'moving diagrams'}, {settings.scenes} local narration
+          synthesis operation{settings.scenes === 1 ? '' : 's'}, then a local MP4 render.
+        </Text>
+        <Text size="sm">
+          Script: {settings.scriptModel}; narration: {settings.voiceModel} with Kokoro
+          {illustrated
+            ? `; illustrations: ${settings.imageModel} using ${settings.imagePreset}.`
+            : '; animated diagrams do not use an image model.'}
+          {!local.forceRegenerate
+            ? ' Matching cached scene media may be reused; exact matches are checked during generation.'
+            : ' Force regenerate is on, so cached scene media will be bypassed.'}
+        </Text>
+        <Text size="sm">
+          No paid provider requests are made. Processing time, local compute, and storage use are not
+          estimated. Direct MP4 generation requires FFmpeg.
+        </Text>
+      </Alert>
       <div className="generation-actions">
         <Button className="primary" disabled={disabled} onClick={() => void local.start(true)}>
           Create storyboard to review

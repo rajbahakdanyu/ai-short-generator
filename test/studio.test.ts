@@ -481,7 +481,10 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
 test('Studio API guards requests and shares one generation slot', async () => {
   const workspace = process.cwd();
   const directory = await mkdtemp(join(tmpdir(), 'short-studio-routes-'));
-  const stalled = createHttpServer(() => {});
+  let stalledRequests = 0;
+  const stalled = createHttpServer(() => {
+    stalledRequests++;
+  });
   await new Promise<void>((resolve) => stalled.listen(0, '127.0.0.1', resolve));
   let studio: ViteDevServer | undefined;
   try {
@@ -511,6 +514,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('audio-mix', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('rewrite', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('hooks', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('preflight', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
@@ -553,6 +557,50 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     assert.equal(emptyRewrite.status, 400);
     assert.ok((await emptyRewrite.json()).error);
+    const preflightResponse = await fetch(`${base}/preflight`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        mode: 'prepare',
+        sceneCount: 2,
+        selection: {
+          image: {
+            provider: 'google',
+            model: 'gemini-2.5-flash-image',
+            apiKey: 'fixture-image-secret',
+            baseUrl: serverAddress(stalled),
+          },
+          voice: {
+            provider: 'openai',
+            model: 'gpt-4o-mini-tts',
+            voice: 'alloy',
+            apiKey: 'fixture-voice-secret',
+            baseUrl: 'https://api.openai.com/v1',
+          },
+        },
+      }),
+    });
+    assert.equal(preflightResponse.status, 200);
+    const preflight = await preflightResponse.json();
+    assert.deepEqual(
+      preflight.stages.map(
+        ({
+          capability,
+          destination,
+          operations,
+        }: {
+          capability: string;
+          destination: string;
+          operations: number;
+        }) => ({capability, destination, operations}),
+      ),
+      [
+        {capability: 'Scene image generation', destination: 'local', operations: 2},
+        {capability: 'Narration synthesis', destination: 'remote', operations: 2},
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(preflight), /fixture-(?:image|voice)-secret/);
+    assert.equal(stalledRequests, 0, 'Preflight unexpectedly contacted a provider endpoint.');
     const emptyHooks = await fetch(`${base}/hooks`, {
       method: 'POST',
       headers,

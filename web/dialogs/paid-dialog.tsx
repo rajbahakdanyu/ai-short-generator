@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Checkbox,
   FileInput,
@@ -14,10 +15,23 @@ import {
 } from '@mantine/core';
 import {Sparkles} from 'lucide-react';
 import {type Dispatch, type SetStateAction, useState} from 'react';
+import {errorMessage} from '../../src/errors.ts';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
 import {type StoryTemplate, storyTemplateOptions, storyTemplateSchema} from '../../src/story-templates.ts';
+import {post} from '../api.ts';
 import type {Draft, PaidInput} from '../model.ts';
 import {cleanSelection, missingEndpointKey, ProviderFields, type Stage} from './provider-fields.tsx';
+
+type PreflightStage = {
+  capability: string;
+  provider: string;
+  model?: string;
+  endpointHost: string;
+  destination: 'local' | 'remote';
+  operations: number;
+};
+
+type PaidPreflight = {stages: PreflightStage[]; reuse: string};
 
 export function PaidDialog({
   opened,
@@ -52,6 +66,9 @@ export function PaidDialog({
   const [resumeLimit, setResumeLimit] = useState(spendingLimit);
   const [useBudget, setUseBudget] = useState(false);
   const [prices, setPrices] = useState({script: 0, visual: 0, voice: 0, limit: 0});
+  const [preflight, setPreflight] = useState<{fingerprint: string; result: PaidPreflight}>();
+  const [preflightError, setPreflightError] = useState('');
+  const [checkingPreflight, setCheckingPreflight] = useState(false);
   const hasBoard =
     !!draft.title.trim() &&
     draft.scenes.length <= 8 &&
@@ -68,6 +85,34 @@ export function PaidDialog({
     mode === 'plan' ? prices.script : (prices.visual + (local ? 0 : prices.voice)) * draft.scenes.length;
   const overBudget = useBudget && estimate > prices.limit + 1e-8;
   const ready = resume || (!overBudget && (mode === 'plan' ? !!topic.trim() : hasBoard && reviewed));
+  const preflightRequest = {
+    mode,
+    video: !resume && mode !== 'plan' && video,
+    sceneCount: mode === 'plan' ? 1 : draft.scenes.length,
+    videoKey: videoKey.trim() || undefined,
+    selection: cleanSelection(selection, visible),
+  };
+  const preflightFingerprint = JSON.stringify({
+    ...preflightRequest,
+    topic,
+    storyTemplate,
+    storyBeats,
+    artDirection,
+    sourceMaterial,
+    targetDurationSeconds,
+    scenes: draft.scenes.map(({name, narration, imagePrompt}) => ({name, narration, imagePrompt})),
+    soundtrack: soundtrack
+      ? {
+          name: soundtrack.name,
+          size: soundtrack.size,
+          lastModified: soundtrack.lastModified,
+          type: soundtrack.type,
+        }
+      : undefined,
+    useBudget,
+    prices,
+  });
+  const currentPreflight = preflight?.fingerprint === preflightFingerprint ? preflight.result : undefined;
   function priceInput(key: keyof typeof prices, label: string) {
     return (
       <NumberInput
@@ -90,9 +135,23 @@ export function PaidDialog({
       size="lg"
     >
       <form
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          if (!ready || keyMissing) return;
+          if (!ready || keyMissing || checkingPreflight) return;
+          if (!resume && !currentPreflight) {
+            setPreflightError('');
+            setCheckingPreflight(true);
+            try {
+              const response = await post('preflight', preflightRequest);
+              const result: PaidPreflight = await response.json();
+              setPreflight({fingerprint: preflightFingerprint, result});
+            } catch (issue) {
+              setPreflightError(errorMessage(issue));
+            } finally {
+              setCheckingPreflight(false);
+            }
+            return;
+          }
           submit(
             {
               topic: topic.trim(),
@@ -265,7 +324,7 @@ export function PaidDialog({
               <Text size="sm">
                 {mode === 'plan'
                   ? 'One script generation request.'
-                  : `${draft.scenes.length} visual requests and ${local ? 'local Kokoro narration' : `up to ${draft.scenes.length} remote voice requests`}.`}
+                  : `${draft.scenes.length} ${video ? 'video' : 'visual'} requests and ${local ? 'local Kokoro narration' : `up to ${draft.scenes.length} remote voice requests`}.`}
               </Text>
               <Checkbox
                 label="Use my provider prices to enforce an estimated spending limit"
@@ -278,7 +337,7 @@ export function PaidDialog({
                     priceInput('script', 'Estimated script charge (USD)')
                   ) : (
                     <>
-                      {priceInput('visual', 'Estimated visual charge per scene (USD)')}
+                      {priceInput('visual', `Estimated ${video ? 'video' : 'visual'} charge per scene (USD)`)}
                       {!local && priceInput('voice', 'Estimated voice charge per scene (USD)')}
                     </>
                   )}
@@ -294,6 +353,36 @@ export function PaidDialog({
             </>
           )}
           <ProviderFields visible={visible} selection={selection} setSelection={setSelection} />
+          {currentPreflight && (
+            <Alert color="blue" title="Preflight · no generation has started">
+              <ul>
+                {currentPreflight.stages.map((stage) => (
+                  <li key={stage.capability}>
+                    {stage.capability}: {stage.operations} operation{stage.operations === 1 ? '' : 's'} ·{' '}
+                    {stage.destination} · {stage.provider}
+                    {stage.model ? ` / ${stage.model}` : ''} · {stage.endpointHost}
+                  </li>
+                ))}
+              </ul>
+              <Text size="sm">{currentPreflight.reuse}</Text>
+              {soundtrack && (
+                <Text size="sm">
+                  Soundtrack: one audio file will be prepared locally and is not included in provider cost
+                  estimates.
+                </Text>
+              )}
+              <Text size="sm">
+                {useBudget
+                  ? `Estimated total $${estimate.toFixed(2)} USD using your entered per-request prices; actual provider charges may differ.`
+                  : 'Cost is unknown because no per-request prices were provided. Check provider pricing before starting.'}
+              </Text>
+            </Alert>
+          )}
+          {preflightError && (
+            <Alert color="red" title="Preflight could not be completed">
+              {preflightError}
+            </Alert>
+          )}
           {!resume && mode !== 'plan' && (
             <FileInput
               label="Soundtrack"
@@ -326,15 +415,19 @@ export function PaidDialog({
                 type="submit"
                 className="primary"
                 leftSection={<Sparkles size={16} />}
-                disabled={!ready || keyMissing}
+                disabled={!ready || keyMissing || checkingPreflight}
               >
-                {resume
-                  ? 'Resume'
-                  : mode === 'plan'
-                    ? 'Generate storyboard'
-                    : mode === 'prepare'
-                      ? 'Prepare scenes'
-                      : 'Generate and export'}
+                {checkingPreflight
+                  ? 'Checking preflight...'
+                  : resume
+                    ? 'Resume'
+                    : !currentPreflight
+                      ? 'Review preflight'
+                      : mode === 'plan'
+                        ? 'Generate storyboard'
+                        : mode === 'prepare'
+                          ? 'Prepare scenes'
+                          : 'Generate and export'}
               </Button>
             </Group>
           </div>

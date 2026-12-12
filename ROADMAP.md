@@ -418,6 +418,13 @@ not an unsupported truth or plagiarism score.
 Parts can move earlier when they unblock other phases. Queue work depends on
 Phase 2 recovery; batch generation depends on queue and preflight controls.
 
+**Completed: #36, generation preflight.** Paid generation now resolves the
+selected provider/model and local or remote endpoint without making provider
+calls, then requires a second explicit start action after showing per-stage
+operations, reuse behavior, and user-entered cost assumptions. Local generation
+discloses its local model work, cache behavior, direct-render requirements, and
+unestimated compute/storage costs before starting.
+
 | Idea | Work                           | Completion criteria                                                                                                                   |
 | ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |
