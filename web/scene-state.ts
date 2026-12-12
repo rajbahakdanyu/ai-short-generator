@@ -47,6 +47,12 @@ export function exportSceneTiming(scene: DraftScene) {
   return {frames: scene.frames, captions: scene.voice ? scene.captions : undefined};
 }
 
+export function restoreSceneVersion(current: DraftScene, version: DraftScene) {
+  const restored = structuredClone(version);
+  if (current.voiceOutdated && restored.voice) restored.voiceOutdated = true;
+  return restored;
+}
+
 export function exportStoryboard(draft: Draft) {
   return {
     title: draft.title,

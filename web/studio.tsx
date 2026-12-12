@@ -48,6 +48,7 @@ import {
   newRecording,
   newVisual,
   patchSceneWithInvalidation,
+  restoreSceneVersion as restoreVersion,
 } from './scene-state.ts';
 
 const PaidDialog = lazy(async () => ({default: (await import('./dialogs/paid-dialog.tsx')).PaidDialog}));
@@ -101,7 +102,7 @@ export function Studio() {
   function restoreSceneVersion(version: DraftScene) {
     setDraft((current) => ({
       ...current,
-      scenes: current.scenes.map((item) => (item.id === version.id ? structuredClone(version) : item)),
+      scenes: current.scenes.map((item) => (item.id === version.id ? restoreVersion(item, version) : item)),
     }));
   }
 

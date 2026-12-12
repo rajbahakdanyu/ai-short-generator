@@ -18,6 +18,7 @@ import {
   newRecording,
   newVisual,
   patchSceneWithInvalidation,
+  restoreSceneVersion,
   withPronunciations,
 } from '../web/scene-state.ts';
 
@@ -590,6 +591,9 @@ test('pronunciation edits invalidate only affected recordings without rewriting 
   assert.equal(changed.scenes[0].narration, scene.narration);
   assert.deepEqual(changed.scenes[0].captions, scene.captions);
   assert.deepEqual(exportSceneTiming(changed.scenes[0]), {});
+  const restored = restoreSceneVersion(changed.scenes[0], original.scenes[0]);
+  assert.equal(restored.voiceOutdated, true);
+  assert.deepEqual(exportSceneTiming(restored), {});
   assert.equal(changed.scenes[1], original.scenes[1]);
   const unused = withPronunciations(changed, [...entries, {text: 'SQL', sayAs: 'sequel'}]);
   assert.equal(unused.scenes[0], changed.scenes[0]);
