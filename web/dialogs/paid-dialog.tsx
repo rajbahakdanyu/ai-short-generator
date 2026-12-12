@@ -23,15 +23,17 @@ import type {Draft, PaidInput} from '../model.ts';
 import {cleanSelection, missingEndpointKey, ProviderFields, type Stage} from './provider-fields.tsx';
 
 type PreflightStage = {
+  stage: 'script' | 'visual' | 'voice';
   capability: string;
   provider: string;
   model?: string;
   endpointHost: string;
   destination: 'local' | 'remote';
   operations: number;
+  timeEstimate?: {medianMs: number; lowMs: number; highMs: number; sampleCount: number};
 };
 
-type PaidPreflight = {stages: PreflightStage[]; reuse: string};
+type PaidPreflight = {stages: PreflightStage[]; reuse: string; timingWarning?: string};
 
 export function PaidDialog({
   opened,
@@ -361,10 +363,22 @@ export function PaidDialog({
                     {stage.capability}: {stage.operations} operation{stage.operations === 1 ? '' : 's'} ·{' '}
                     {stage.destination} · {stage.provider}
                     {stage.model ? ` / ${stage.model}` : ''} · {stage.endpointHost}
+                    {stage.timeEstimate
+                      ? ` · Typical ${(stage.timeEstimate.medianMs / 1000).toFixed(1)} s per operation (observed ${(stage.timeEstimate.lowMs / 1000).toFixed(1)}-${(stage.timeEstimate.highMs / 1000).toFixed(1)} s; ${stage.timeEstimate.sampleCount} matching sample${stage.timeEstimate.sampleCount === 1 ? '' : 's'})`
+                      : ' · No matching timing history'}
                   </li>
                 ))}
               </ul>
               <Text size="sm">{currentPreflight.reuse}</Text>
+              <Text size="sm">
+                Timing is a rough historical guide for the selected provider and model, not a guarantee.
+                Multiple operations may overlap.
+              </Text>
+              {currentPreflight.timingWarning && (
+                <Text size="sm" c="dimmed">
+                  {currentPreflight.timingWarning}
+                </Text>
+              )}
               {soundtrack && (
                 <Text size="sm">
                   Soundtrack: one audio file will be prepared locally and is not included in provider cost

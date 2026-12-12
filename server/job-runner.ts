@@ -53,6 +53,8 @@ export function createJobRunner(persist: typeof saveJob = saveJob) {
             error: aborted ? stoppedMessage(job) : errorMessage(error),
           };
         }
+        finalJob.finishedAt = Date.now();
+        finalJob.durationMs = Math.max(0, finalJob.finishedAt - job.startedAt);
 
         try {
           await persist(id, finalJob);

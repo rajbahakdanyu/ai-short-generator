@@ -244,12 +244,14 @@ export async function buildPaidShort(
       await update(index, 'generating narration');
       await writeAtomic(join(directory, `${id}.speech-text`), speechTexts[index]);
       if (voice?.provider === 'kokoro') {
-        await generateNarration(
-          [{narration: speechTexts[index], kokoroVoice: voice.voice, index: index + 1}],
-          directory,
-          assets,
-          id,
-          signal,
+        await withActivity('voice', 'kokoro', voice.voice, () =>
+          generateNarration(
+            [{narration: speechTexts[index], kokoroVoice: voice.voice, index: index + 1}],
+            directory,
+            assets,
+            id,
+            signal,
+          ),
         );
       } else if (voice) {
         if (!(await readOptional(speech))) {

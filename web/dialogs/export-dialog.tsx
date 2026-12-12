@@ -145,6 +145,24 @@ export function ExportDialog({
             )}
           </div>
         )}
+        {job?.durationMs !== undefined && !running && (
+          <div>
+            <p>Measured elapsed time: {(job.durationMs / 1000).toFixed(1)} seconds.</p>
+            {!!job.stageTimings?.length && (
+              <details>
+                <summary>Stage timing ({job.stageTimings.length} stages)</summary>
+                <ul>
+                  {job.stageTimings.map((timing) => (
+                    <li key={timing.id}>
+                      {timing.stage} · {timing.model} · {(timing.durationMs / 1000).toFixed(1)} s ·{' '}
+                      {timing.outcome}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
         {pollError && <Alert color="yellow">{pollError}</Alert>}
         {running && id && (
           <Button variant="default" onClick={() => cancel(id)}>

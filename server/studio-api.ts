@@ -18,7 +18,7 @@ import {applyPronunciations} from '../src/pronunciation.ts';
 import {supportsImageReference} from '../src/providers/catalog.ts';
 import {paidImageProvider, paidProviders, setting} from '../src/providers/config.ts';
 import {generateImage} from '../src/providers/image.ts';
-import {generateClip} from '../src/providers/video.ts';
+import {generateClip, videoModel} from '../src/providers/video.ts';
 import {generateNarration} from '../src/storyboard.ts';
 import {subtitleText} from '../src/subtitles.ts';
 import {visualGenerationPrompt} from '../src/visual-prompt.ts';
@@ -54,12 +54,14 @@ import {
   localGenerationRequest,
   localMode,
   localPrepareRequest,
+  localTimingRequest,
   paidPreflightRequest,
   paidRequest,
   rewriteRequest,
   sceneVisualRequest,
   voiceRequest,
 } from './requests.ts';
+import {estimateLocalDuration, estimateProviderDurations, localTimingProfile} from './timing.ts';
 import {parseUpload, type Upload, uploadPart} from './uploads.ts';
 
 const notFound = (res: ServerResponse) => json(res, 404, {error: 'Studio resource not found.'});
@@ -127,6 +129,7 @@ async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   const id = randomUUID();
   const job = await createJob(id);
   job.local = {mode, settings, forceRegenerate};
+  job.timingProfile = localTimingProfile(settings, mode, forceRegenerate);
   await saveJob(id, job);
   return {
     id,
@@ -219,6 +222,7 @@ async function previewVoice(req: IncomingMessage, res: ServerResponse) {
 }
 
 function preflightStage(
+  stage: 'script' | 'visual' | 'voice',
   capability: string,
   provider: string,
   model: string | undefined,
@@ -227,7 +231,7 @@ function preflightStage(
 ) {
   const {hostname} = new URL(endpoint);
   const destination = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ? 'local' : 'remote';
-  return {capability, provider, model, endpointHost: hostname, destination, operations};
+  return {stage, capability, provider, model, endpointHost: hostname, destination, operations};
 }
 
 async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
@@ -237,6 +241,7 @@ async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
   if (providers.script)
     stages.push(
       preflightStage(
+        'script',
         'Storyboard writing',
         providers.script.provider,
         providers.script.model,
@@ -247,6 +252,7 @@ async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
   if (providers.image)
     stages.push(
       preflightStage(
+        'visual',
         'Scene image generation',
         providers.image.provider,
         providers.image.model,
@@ -257,13 +263,21 @@ async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
   if (input.video) {
     if (!(input.videoKey ?? setting('FAL_KEY'))) throw new Error('Enter a fal API key or set FAL_KEY.');
     stages.push(
-      preflightStage('Scene video generation', 'fal', 'WAN 2.7', 'https://fal.run', input.sceneCount),
+      preflightStage(
+        'visual',
+        'Scene video generation',
+        'fal',
+        videoModel,
+        'https://fal.run',
+        input.sceneCount,
+      ),
     );
   }
   if (providers.voice) {
     if (providers.voice.provider === 'kokoro') {
       stages.push(
         preflightStage(
+          'voice',
           'Local narration synthesis',
           'kokoro',
           providers.voice.voice,
@@ -274,6 +288,7 @@ async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
     } else {
       stages.push(
         preflightStage(
+          'voice',
           'Narration synthesis',
           providers.voice.provider,
           providers.voice.model,
@@ -283,8 +298,10 @@ async function paidPreflight(req: IncomingMessage, res: ServerResponse) {
       );
     }
   }
+  const timing = await estimateProviderDurations(stages);
   json(res, 200, {
-    stages,
+    stages: stages.map((stage, index) => ({...stage, timeEstimate: timing.estimates[index]})),
+    timingWarning: timing.warning,
     reuse:
       input.mode === 'plan'
         ? 'This run creates a storyboard only; media generation happens after review.'
@@ -553,6 +570,11 @@ export function studioApi(): Plugin {
       return json(res, 403, {error: 'Studio request header missing.'});
     if (req.method === 'POST' && path === '/api/studio/diagnostics')
       return json(res, 200, await collectDiagnostics(await readJson(req)));
+    if (req.method === 'POST' && path === '/api/studio/timing-estimate') {
+      const input = localTimingRequest.parse(await readJson(req));
+      const profile = localTimingProfile(input.settings, input.mode, input.forceRegenerate);
+      return json(res, 200, await estimateLocalDuration(profile));
+    }
     if (req.method === 'POST' && path === '/api/studio/cache/clear') {
       if (!runner.claim()) return busy(res);
       try {

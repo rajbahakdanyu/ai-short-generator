@@ -7,6 +7,7 @@ import {test} from 'node:test';
 import {setTimeout} from 'node:timers/promises';
 import {createServer, type ViteDevServer} from 'vite';
 import {studioApi} from '../server/studio-api.ts';
+import {localTimingProfile} from '../server/timing.ts';
 import {parseUpload} from '../server/uploads.ts';
 import {run} from '../src/media.ts';
 
@@ -564,6 +565,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('preflight', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('diagnostics', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('timing-estimate', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
     const diagnostics = await expect('diagnostics', 200, undefined, {
@@ -595,6 +597,49 @@ test('Studio API guards requests and shares one generation slot', async () => {
     );
     assert.ok(!(await readdir(directory)).includes('.local-models'));
     assert.ok(!(await readdir(directory)).includes('.kokoro'));
+    const emptyEstimate = await expect('timing-estimate', 200, undefined, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({mode: 'direct', settings: {format: 'animated'}}),
+    });
+    assert.equal(emptyEstimate.estimate, undefined);
+    assert.ok(!(await readdir(directory)).includes('output'));
+    const timingProfile = localTimingProfile({format: 'animated'}, 'direct');
+    for (const [index, durationMs] of [12_000, 18_000].entries()) {
+      const historyDirectory = join(directory, 'output', `studio-timing-${index}`);
+      await mkdir(historyDirectory, {recursive: true});
+      await writeFile(
+        join(historyDirectory, 'job.json'),
+        JSON.stringify({
+          phase: 'Complete',
+          timingProfile,
+          durationMs,
+          providerActivity:
+            index === 0
+              ? [
+                  {
+                    stage: 'visual',
+                    provider: 'google',
+                    model: 'gemini-2.5-flash-image',
+                    outcome: 'succeeded',
+                    durationMs: 2_000,
+                  },
+                ]
+              : [],
+        }),
+      );
+    }
+    const matchingEstimate = await expect('timing-estimate', 200, undefined, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({mode: 'direct', settings: {format: 'animated'}}),
+    });
+    assert.deepEqual(matchingEstimate.estimate, {
+      medianMs: 15_000,
+      lowMs: 12_000,
+      highMs: 18_000,
+      sampleCount: 2,
+    });
     const cacheDirectory = join(directory, 'output', 'local-generation-cache');
     await mkdir(cacheDirectory, {recursive: true});
     const cacheMarker = join(cacheDirectory, 'marker');
@@ -676,6 +721,12 @@ test('Studio API guards requests and shares one generation slot', async () => {
         {capability: 'Narration synthesis', destination: 'remote', operations: 2},
       ],
     );
+    assert.deepEqual(preflight.stages[0].timeEstimate, {
+      medianMs: 2_000,
+      lowMs: 2_000,
+      highMs: 2_000,
+      sampleCount: 1,
+    });
     assert.doesNotMatch(JSON.stringify(preflight), /fixture-(?:image|voice)-secret/);
     assert.equal(stalledRequests, 0, 'Preflight unexpectedly contacted a provider endpoint.');
     const emptyHooks = await fetch(`${base}/hooks`, {

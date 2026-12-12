@@ -72,6 +72,15 @@ export type Job = {
   localMode?: 'direct' | 'plan' | 'prepare';
   detail?: string;
   startedAt?: number;
+  finishedAt?: number;
+  durationMs?: number;
+  stageTimings?: {
+    id: string;
+    stage: 'script' | 'media' | 'render';
+    model: string;
+    durationMs: number;
+    outcome: 'succeeded' | 'failed';
+  }[];
   resumable?: boolean;
   resumeNeedsProviders?: boolean;
   forceRegenerate?: boolean;

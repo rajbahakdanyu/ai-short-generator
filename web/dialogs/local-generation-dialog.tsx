@@ -2,6 +2,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  Group,
   Modal,
   NativeSelect,
   NumberInput,
@@ -10,9 +11,13 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import {useState} from 'react';
+import type {TimeEstimate} from '../../server/timing.ts';
+import {errorMessage} from '../../src/errors.ts';
 import {kokoroVoices} from '../../src/kokoro-voices.ts';
 import {localModelDefaults} from '../../src/local-settings.ts';
 import {storyTemplateOptions, storyTemplateSchema} from '../../src/story-templates.ts';
+import {post} from '../api.ts';
 import type {LocalGeneration} from '../local-generation-state.ts';
 
 type Settings = LocalGeneration['settings'];
@@ -60,8 +65,29 @@ function ModelInput({
 
 function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
   const {settings, setSettings, topic, sourceMaterial, factChecked} = local;
+  const [timing, setTiming] = useState<{key: string; estimate?: TimeEstimate; warning?: string}>();
+  const [timingError, setTimingError] = useState<{key: string; message: string}>();
+  const [checkingTiming, setCheckingTiming] = useState(false);
   const illustrated = settings.format !== 'animated';
   const disabled = !topic.trim() || !factChecked || (illustrated && !settings.style.trim()) || busy;
+  const timingInput = {mode: 'direct' as const, settings, forceRegenerate: local.forceRegenerate};
+  const timingKey = JSON.stringify(timingInput);
+  const currentTiming = timing?.key === timingKey ? timing : undefined;
+  const currentTimingError = timingError?.key === timingKey ? timingError.message : undefined;
+
+  async function estimateTime() {
+    setCheckingTiming(true);
+    setTimingError(undefined);
+    try {
+      const response = await post('timing-estimate', timingInput);
+      setTiming({key: timingKey, ...(await response.json())});
+    } catch (problem) {
+      setTimingError({key: timingKey, message: errorMessage(problem)});
+    } finally {
+      setCheckingTiming(false);
+    }
+  }
+
   return (
     <div className="local-short-form">
       <NativeSelect
@@ -177,9 +203,42 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
             : ' Force regenerate is on, so cached scene media will be bypassed.'}
         </Text>
         <Text size="sm">
-          No paid provider requests are made. Processing time, local compute, and storage use are not
-          estimated. Direct MP4 generation requires FFmpeg.
+          No paid provider requests are made. Processing time can only be estimated after matching completed
+          runs; storage use is not estimated. Direct MP4 generation requires FFmpeg.
         </Text>
+        <Group align="center">
+          <Button
+            type="button"
+            size="xs"
+            variant="default"
+            loading={checkingTiming}
+            onClick={() => void estimateTime()}
+          >
+            Estimate direct-generation time
+          </Button>
+          {currentTiming?.estimate && (
+            <Text size="sm">
+              Typical {(currentTiming.estimate.medianMs / 1000).toFixed(1)} s; observed range{' '}
+              {(currentTiming.estimate.lowMs / 1000).toFixed(1)}-
+              {(currentTiming.estimate.highMs / 1000).toFixed(1)} s across{' '}
+              {currentTiming.estimate.sampleCount} matching run
+              {currentTiming.estimate.sampleCount === 1 ? '' : 's'} on this hardware.
+            </Text>
+          )}
+          {currentTiming && !currentTiming.estimate && (
+            <Text size="sm">No matching completed runs are available yet.</Text>
+          )}
+        </Group>
+        {currentTiming?.warning && (
+          <Text size="sm" c="dimmed">
+            {currentTiming.warning}
+          </Text>
+        )}
+        {currentTimingError && (
+          <Alert color="red" role="alert">
+            {currentTimingError}
+          </Alert>
+        )}
       </Alert>
       <div className="generation-actions">
         <Button className="primary" disabled={disabled} onClick={() => void local.start(true)}>

@@ -464,12 +464,21 @@ manual setup guidance. Checks are read-only: they do not install packages,
 download models, change settings, or contact paid providers; users review and
 confirm setup actions themselves.
 
+**Completed: #34, timing breakdown and estimates.** Completed jobs show measured
+elapsed time and script, media, and render stage durations; paid provider
+activity retains per-operation durations. Paid preflight estimates use matching
+provider/model history, while local estimates use matching completed runs for
+the configured models, generation settings, and hardware. Estimates show the
+median and observed range, are explicitly not guarantees, and remain unavailable
+until matching history exists. Resuming a job starts a fresh stage-timing record
+and does not count the partial retry as a complete local-generation sample.
+
 | Idea | Work                           | Completion criteria                                                                                                                   |
 | ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |
 | #37  | Cost ledger                    | Attempts, usage reported by providers, and estimates are distinct; missing billing data is never presented as a confirmed cost.       |
 | #39  | Provider activity log          | Redacted stage/provider/model/outcome/timing events help diagnose failures without storing credentials or prompts by default.         |
-| #34  | Timing breakdown and estimates | Measured stage times are visible; estimates indicate uncertainty and use relevant hardware/model history.                             |
+| #34  | Timing breakdown and estimates | **Complete:** measured job/stage times and historical estimates match providers, models, settings, and hardware where relevant.       |
 | #40  | Diagnostics wizard             | **Complete:** checks runtime and configured local-generation dependencies with actionable, read-only guidance.                        |
 | #31  | Model manager                  | Models show size, capabilities, provenance, licence, and usage; downloads verify integrity and removal warns about dependencies.      |
 | #32  | Hardware-aware suggestions     | Settings are based on measured capabilities and tested compatibility, with a manual override and clear trade-offs.                    |

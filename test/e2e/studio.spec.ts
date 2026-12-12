@@ -133,6 +133,22 @@ test('imports, edits, replaces narration, saves/reopens, and exports without pai
     );
     await expect(page.getByText('Voice ready', {exact: true})).toBeVisible();
 
+    await page.route('**/api/studio/timing-estimate', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          estimate: {medianMs: 12_000, lowMs: 9_000, highMs: 15_000, sampleCount: 3},
+        }),
+      }),
+    );
+    await page.getByRole('button', {name: 'Generate', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Local generation'}).click();
+    const localDialog = page.getByRole('dialog', {name: 'Local generation'});
+    await localDialog.getByRole('button', {name: 'Estimate direct-generation time'}).click();
+    await expect(localDialog.getByText(/Typical 12\.0 s; observed range 9\.0-15\.0 s/)).toBeVisible();
+    await page.keyboard.press('Escape');
+
     await page.getByRole('button', {name: 'Generate', exact: true}).click();
     await page.getByRole('menuitem', {name: 'System diagnostics'}).click();
     const diagnosticsDialog = page.getByRole('dialog', {name: 'System diagnostics'});
@@ -167,6 +183,8 @@ test('imports, edits, replaces narration, saves/reopens, and exports without pai
     jobId = body.id;
     const exportDialog = page.getByRole('dialog', {name: 'Generation and export'});
     await expect(exportDialog.getByText('Complete', {exact: true})).toBeVisible({timeout: 90_000});
+    await expect(exportDialog.getByText(/Measured elapsed time:/)).toBeVisible();
+    await expect(exportDialog.getByText('Stage timing (2 stages)')).toBeVisible();
 
     const [videoDownload] = await Promise.all([
       page.waitForEvent('download'),

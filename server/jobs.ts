@@ -8,6 +8,7 @@ import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboa
 import {type PaidStage, paidBoardSchema} from '../src/paid.ts';
 import type {ProviderActivityEvent, ProviderActivityInput} from '../src/providers/activity.ts';
 import type {ProviderTokenUsage} from '../src/providers/usage.ts';
+import {hardwareTimingKey} from './timing.ts';
 
 export const jobDirectory = (id: string) => resolve('output', `studio-${id}`);
 export const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -49,6 +50,17 @@ export type Job = {
   error?: string;
   detail?: string;
   startedAt: number;
+  finishedAt?: number;
+  durationMs?: number;
+  hardwareKey?: string;
+  timingProfile?: string;
+  stageTimings?: {
+    id: string;
+    stage: 'script' | 'media' | 'render';
+    model: string;
+    durationMs: number;
+    outcome: 'succeeded' | 'failed';
+  }[];
   usage?: Usage;
   providerReportedUsage?: ProviderReportedUsage[];
   providerActivity?: ProviderActivityEvent[];
@@ -101,7 +113,13 @@ export async function readJob(id: string): Promise<Job | undefined> {
 
 export async function createJob(id: string, paid?: Job['paid']) {
   await mkdir(join(jobDirectory(id), 'assets'), {recursive: true});
-  const job: Job = {phase: 'Preparing scenes', progress: 0, startedAt: Date.now(), paid};
+  const job: Job = {
+    phase: 'Preparing scenes',
+    progress: 0,
+    startedAt: Date.now(),
+    hardwareKey: hardwareTimingKey(),
+    paid,
+  };
   await saveJob(id, job);
   return job;
 }
@@ -110,6 +128,10 @@ export function restartJob(id: string, job: Job, phase: Job['phase']) {
   job.phase = phase;
   job.error = undefined;
   job.startedAt = Date.now();
+  job.finishedAt = undefined;
+  job.durationMs = undefined;
+  job.timingProfile = undefined;
+  job.stageTimings = undefined;
   return saveJob(id, job);
 }
 
@@ -122,6 +144,9 @@ export function jobStatus(job: Job) {
     error: job.error,
     detail: job.detail,
     startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+    durationMs: job.durationMs,
+    stageTimings: job.stageTimings,
     usage: job.usage,
     providerReportedUsage: job.providerReportedUsage,
     providerActivity: job.providerActivity,

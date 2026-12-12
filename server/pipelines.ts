@@ -1,6 +1,6 @@
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {copyFile, mkdir, rm, stat, writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {basename, join} from 'node:path';
 import type {z} from 'zod';
 import {writeJson} from '../src/checkpoint.ts';
 import {localSettings} from '../src/local-settings.ts';
@@ -32,6 +32,27 @@ const reporter = (job: Job) => (detail: string) => {
   job.detail = detail;
 };
 
+async function measureStage<T>(
+  job: Job,
+  stage: NonNullable<Job['stageTimings']>[number]['stage'],
+  model: string,
+  operation: () => Promise<T>,
+) {
+  const startedAt = Date.now();
+  let outcome: 'succeeded' | 'failed' = 'succeeded';
+  try {
+    return await operation();
+  } catch (error) {
+    outcome = 'failed';
+    throw error;
+  } finally {
+    job.stageTimings = [
+      ...(job.stageTimings ?? []),
+      {id: randomUUID(), stage, model, durationMs: Date.now() - startedAt, outcome},
+    ].slice(-30);
+  }
+}
+
 async function saveProject(job: Job, directory: string, project: unknown) {
   await writeJson(join(directory, 'project.json'), projectSchema.parse(project));
   job.draft = 'project.json';
@@ -48,12 +69,14 @@ export async function renderJob(job: Job, id: string, signal?: AbortSignal) {
   job.detail = 'Encoding MP4';
   job.progress = 0;
   await saveJob(id, job);
-  job.file = await renderShort(
-    jobDirectory(id),
-    (progress) => {
-      job.progress = progress;
-    },
-    signal,
+  job.file = await measureStage(job, 'render', 'Remotion', () =>
+    renderShort(
+      jobDirectory(id),
+      (progress) => {
+        job.progress = progress;
+      },
+      signal,
+    ),
   );
 }
 
@@ -68,16 +91,19 @@ export async function runLocalJob(
   sourceMaterial?: string,
 ) {
   const directory = jobDirectory(id);
+  const parsedSettings = localSettings.parse(settings);
   if (mode === 'plan') {
-    const board = await planLocalTopic(topic, reporter(job), signal, settings, sourceMaterial);
-    const parsedSettings = localSettings.parse(settings);
+    const board = await measureStage(job, 'script', basename(parsedSettings.scriptModel), () =>
+      planLocalTopic(topic, reporter(job), signal, parsedSettings, sourceMaterial),
+    );
     await writeJson(join(directory, 'local-storyboard.json'), {...board, settings: parsedSettings});
     job.draft = 'local-storyboard.json';
     await saveJob(id, job);
     return;
   }
-  const parsedSettings = localSettings.parse(settings);
-  const board = await planLocalTopic(topic, reporter(job), signal, parsedSettings, sourceMaterial);
+  const board = await measureStage(job, 'script', basename(parsedSettings.scriptModel), () =>
+    planLocalTopic(topic, reporter(job), signal, parsedSettings, sourceMaterial),
+  );
   job.local = {mode: 'prepare', settings: parsedSettings, forceRegenerate};
   job.draft = 'local-storyboard.json';
   await writeJson(join(directory, 'local-storyboard.json'), {...board, settings});
@@ -93,12 +119,19 @@ export async function prepareLocalJob(
   signal: AbortSignal,
 ) {
   const directory = jobDirectory(id);
+  const parsedSettings = localSettings.parse(settings);
   await saveProject(
     job,
     directory,
-    await prepareLocalStoryboard(board, directory, reporter(job), signal, settings, {
-      forceRegenerate: job.local?.forceRegenerate,
-    }),
+    await measureStage(
+      job,
+      'media',
+      `${basename(parsedSettings.imageModel)} + ${basename(parsedSettings.voiceModel)}`,
+      () =>
+        prepareLocalStoryboard(board, directory, reporter(job), signal, parsedSettings, {
+          forceRegenerate: job.local?.forceRegenerate,
+        }),
+    ),
   );
   await renderJob(job, id, signal);
 }
@@ -259,7 +292,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   await mkdir(join(directory, 'assets'), {recursive: true});
 
   const source = [];
-  const prepared = [];
+  const prepared: Parameters<typeof buildStoryboard>[2] = [];
   for (const [index, scene] of scenes.entries()) {
     signal.throwIfAborted();
     job.detail = `Preparing scene ${index + 1} of ${scenes.length}`;
@@ -322,15 +355,17 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
     directory,
     signal,
   );
-  const project = await buildStoryboard(
-    await readStoryboard(storyboard),
-    directory,
-    prepared,
-    (index) => {
-      job.detail = `Processing media for scene ${index + 1} of ${scenes.length}`;
-      job.progress = 0.35 + (0.65 * index) / scenes.length;
-    },
-    signal,
+  const project = await measureStage(job, 'media', 'Uploaded media', async () =>
+    buildStoryboard(
+      await readStoryboard(storyboard),
+      directory,
+      prepared,
+      (index) => {
+        job.detail = `Processing media for scene ${index + 1} of ${scenes.length}`;
+        job.progress = 0.35 + (0.65 * index) / scenes.length;
+      },
+      signal,
+    ),
   );
   let projectBranding = project.branding;
   if (branding && form.files.has('brand-logo')) {

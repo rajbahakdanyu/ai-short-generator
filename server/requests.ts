@@ -119,6 +119,12 @@ export const paidPreflightRequest = z
     'Storyboard-only preflight cannot include video generation.',
   );
 
+export const localTimingRequest = z.object({
+  mode: z.enum(['direct', 'plan']),
+  settings: localSettings,
+  forceRegenerate: z.boolean().default(false),
+});
+
 export const localMode = z.object({mode: z.enum(['direct', 'plan', 'prepare'])});
 export const localGenerationRequest = localSettings.extend({
   topic: localTopic,
