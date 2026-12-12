@@ -8,7 +8,7 @@ import {exportQualitySchema, resolveExportQuality} from '../src/export-quality.t
 import {captionIssue, projectSchema, storyboardSchema} from '../src/project.ts';
 import {downloadAsset} from '../src/providers/asset-download.ts';
 import {paidProviders} from '../src/providers/config.ts';
-import {readProviderBytes} from '../src/providers/http.ts';
+import {readProviderBytes, request} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
 import {openDraftFile} from '../web/draft-file.ts';
 import {type MediaLibraryEntry, mediaLibraryAsset, searchMediaLibrary} from '../web/media-library.ts';
@@ -895,6 +895,34 @@ test('provider endpoints require HTTPS outside loopback', () => {
     paidProviders(true, {script: {...script, baseUrl: 'http://127.0.0.1:8080'}}).script?.endpoint,
     'http://127.0.0.1:8080',
   );
+});
+
+test('provider timeout aborts the request without exposing credentials', async (context) => {
+  const config = paidProviders(true, {
+    script: {
+      provider: 'compatible',
+      model: 'fixture',
+      apiKey: 'secret-timeout-test-key',
+      baseUrl: 'https://provider.test',
+    },
+  }).script;
+  assert.ok(config);
+  const fetchMock = context.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+    const signal = init?.signal;
+    if (!signal) throw new Error('Expected request abort signal.');
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    return new Promise<Response>((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {once: true});
+    });
+  });
+  await assert.rejects(
+    request({...config, signal: AbortSignal.timeout(10)}, '/slow'),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.includes('Could not reach compatible') &&
+      !error.message.includes('secret-timeout-test-key'),
+  );
+  assert.equal(fetchMock.mock.callCount(), 1);
 });
 
 test('provider asset downloads reject non-public destinations and oversized bodies', async () => {

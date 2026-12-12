@@ -172,6 +172,11 @@ card now checks sampled pixels from a rendered landscape MP4 and verifies its
 1920x1080 output. Existing fixed-media render tests also exercise caption
 appearance, focal framing, transitions, and motion at selected frames.
 
+**Completed: #49, failure-injection tests.** Tests cover job cancellation before
+slot release, provider timeouts without credential leakage, malformed recovery
+checkpoints, failed atomic writes without temporary-file residue, and ambiguous
+fal submissions that must not be retried automatically.
+
 ## Phase 1: captions, narration, and finishing quality
 
 Depends on existing prepared-project timing and the foundation track.

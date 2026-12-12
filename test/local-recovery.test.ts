@@ -45,3 +45,18 @@ test('local recovery rejects empty stage outputs instead of checkpointing them',
     await rm(directory, {recursive: true, force: true});
   }
 });
+
+test('local recovery rejects invalid checkpoint manifests instead of reusing stages', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'local-recovery-test-'));
+  const artifact = join(directory, 'scene.wav');
+  try {
+    await writeFile(artifact, 'possibly partial');
+    await writeFile(join(directory, '.local-recovery.json'), JSON.stringify({version: 2, stages: {}}));
+    await assert.rejects(
+      hasReusableLocalStage(directory, 'voice-1', localStageFingerprint({}), artifact),
+      /Invalid input/,
+    );
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+});
