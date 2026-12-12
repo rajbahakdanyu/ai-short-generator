@@ -4,7 +4,11 @@ import type {localSettings} from './local-settings.ts';
 import {type Pronunciation, pronunciationsSchema} from './pronunciation.ts';
 
 const narration = z.string().trim().min(1).max(4000);
-const sceneNotes = z.object({sources: z.string().max(4000).optional()});
+const sceneNotes = z.object({
+  sources: z.string().max(4000).optional(),
+  targetSeconds: z.number().min(0.1).max(120).optional(),
+  speechSeconds: z.number().positive().max(120).optional(),
+});
 const illustratedScene = z
   .object({narration, imagePrompt: z.string().trim().min(1).max(4000)})
   .extend(sceneNotes.shape);
@@ -14,8 +18,20 @@ export type LocalStoryboard = {
   title: string;
   pronunciations?: Pronunciation[];
   scenes: (
-    | {narration: string; imagePrompt: string; sources?: string}
-    | {narration: string; diagram: Diagram; sources?: string}
+    | {
+        narration: string;
+        imagePrompt: string;
+        sources?: string;
+        targetSeconds?: number;
+        speechSeconds?: number;
+      }
+    | {
+        narration: string;
+        diagram: Diagram;
+        sources?: string;
+        targetSeconds?: number;
+        speechSeconds?: number;
+      }
   )[];
 };
 

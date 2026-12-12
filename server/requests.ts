@@ -64,6 +64,7 @@ export const paidRequest = z.object({
   topic: z.string().trim().max(4000).default(''),
   storyTemplate: storyTemplateSchema,
   storyBeats: storyBeatsSchema.optional(),
+  targetDurationSeconds: z.number().int().min(15).max(180).default(45),
   board: paidBoardSchema.optional(),
   video: z.boolean().default(false),
   videoKey: z.string().trim().min(1).max(1500).optional(),

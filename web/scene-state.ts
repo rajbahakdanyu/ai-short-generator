@@ -26,7 +26,14 @@ export function patchSceneWithInvalidation(scene: DraftScene, patch: Partial<Dra
 }
 
 export function newRecording(voice: Asset, seconds: number): Partial<DraftScene> {
-  return {voice, seconds, frames: undefined, captions: undefined, voiceOutdated: false};
+  return {
+    voice,
+    seconds,
+    speechSeconds: seconds,
+    frames: undefined,
+    captions: undefined,
+    voiceOutdated: false,
+  };
 }
 
 export function newVisual(media: Asset): Partial<DraftScene> {
@@ -45,6 +52,23 @@ export function newVisual(media: Asset): Partial<DraftScene> {
 export function exportSceneTiming(scene: DraftScene) {
   if (scene.voiceOutdated) return {};
   return {frames: scene.frames, captions: scene.voice ? scene.captions : undefined};
+}
+
+export function durationBudgetStatus(
+  scene: Pick<DraftScene, 'targetSeconds' | 'speechSeconds' | 'voiceOutdated' | 'voice'>,
+) {
+  if (
+    !scene.voice ||
+    scene.voiceOutdated ||
+    scene.targetSeconds === undefined ||
+    scene.speechSeconds === undefined
+  )
+    return;
+  return {
+    targetSeconds: scene.targetSeconds,
+    measuredSeconds: scene.speechSeconds,
+    differenceSeconds: scene.speechSeconds - scene.targetSeconds,
+  };
 }
 
 export function restoreSceneVersion(current: DraftScene, version: DraftScene) {
@@ -76,6 +100,8 @@ export function exportStoryboard(draft: Draft) {
       sources: scene.sources,
       narration: scene.narration,
       kokoroVoice: scene.kokoroVoice,
+      targetSeconds: scene.targetSeconds,
+      speechSeconds: scene.voiceOutdated ? undefined : scene.speechSeconds,
       videoStart: scene.videoStart,
       videoEnd: scene.videoEnd,
       videoSpeed: scene.videoSpeed,

@@ -27,6 +27,8 @@ pnpm studio
 
 Choose a story structure (question, myth, example, or process) and optionally edit its beat guidance before planning. These controls affect new storyboards only; reviewed scenes remain editable and are not changed when you switch or cancel.
 
+Local and paid topic planning also accept a total target duration. The planner divides that into editable per-scene budgets; after narration is recorded, Studio compares the measured speech duration with each budget. Budgets are guidance only: recordings are never silently cut off.
+
 **Want to explore first?** The editor opens with a narrated black-hole sample. Click Play in the preview to watch it, select a scene to edit it, or click **Export MP4** to render the current draft. To try just the editor and sample before downloading models, install Node.js, pnpm and FFmpeg, then run `pnpm install --frozen-lockfile` and `pnpm studio`. The first export may download the rendering browser.
 
 ### Make an animated developer explainer
@@ -185,7 +187,7 @@ The same local workflow runs from the terminal:
 pnpm generate --local-topic "How do fireflies glow?"
 ```
 
-The CLI prints the output path. Use `--scenes 4 --style "Watercolour" --kokoro-voice bf_emma` to customise generation, or add `--prepare-only` to stop before rendering.
+The CLI prints the output path. Use `--target-duration 60 --scenes 4 --style "Watercolour" --kokoro-voice bf_emma` to customise generation, or add `--prepare-only` to stop before rendering.
 Use `--story-template myth --story-beats "State the claim. Check the evidence. Explain the correction."` to guide its outline.
 
 ### Switch models on your Mac
@@ -319,7 +321,7 @@ Add `--plan-only` to call only the script provider and write a storyboard with i
 pnpm generate --paid-topic "Why does the Moon look bigger near the horizon?" --plan-only
 ```
 
-Add `--story-template process` and optional `--story-beats "Starting point. Key stages. Result."` to guide a paid storyboard. Studio exposes the same controls before submitting the script request.
+Add `--target-duration 60`, `--story-template process`, and optional `--story-beats "Starting point. Key stages. Result."` to guide a paid storyboard. Studio exposes the same controls before submitting the script request.
 
 Add your own images or MP4 clips to that storyboard and finish with `--storyboard` or open the folder in Studio. Add `--prepare-only` to the full paid command to generate images and narration and stop before rendering. The CLI paid route generates still illustrations. To recover a paid CLI run with a saved storyboard, use `pnpm generate --resume-paid output/your-project` with the original provider settings. Captions and rendering run locally in every mode. Studio only calls paid APIs when you submit **Generate from topic**. The demo, storyboard, and rerender commands make no paid API calls.
 

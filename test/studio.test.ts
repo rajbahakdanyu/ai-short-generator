@@ -119,17 +119,23 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         topic: 'Test',
         storyTemplate: 'myth',
         storyBeats: 'State the claim. Compare with evidence. Share the correction.',
+        targetDurationSeconds: 60,
         selection,
       }),
     });
     assert.equal((await waitFor(plan.id, 'Complete')).hasCaptions, false);
     assert.match(scriptPrompt, /common misconception/);
     assert.match(scriptPrompt, /State the claim\. Compare with evidence\./);
-    assert.deepEqual((await request(`jobs/${plan.id}/draft`)).manifest, board);
+    assert.match(scriptPrompt, /60 seconds of spoken narration/);
+    const plannedBoard = (await request(`jobs/${plan.id}/draft`)).manifest;
+    assert.deepEqual(
+      plannedBoard.scenes.map((scene: {targetSeconds?: number}) => scene.targetSeconds),
+      [30, 30],
+    );
     assert.equal((await fetch(`${base}/jobs/${plan.id}/captions.vtt`)).status, 404);
 
     const pronunciations = [{text: 'First', sayAs: 'Furst'}];
-    const approvedBoard = {...board, pronunciations};
+    const approvedBoard = {...plannedBoard, pronunciations};
     const form = new FormData();
     form.set(
       'request',
@@ -195,6 +201,8 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(manifest.scenes[0].name, 'Opening');
     assert.equal(manifest.scenes[0].sources, 'Opening references');
     assert.equal(manifest.scenes[0].narration, 'First scene.');
+    assert.equal(manifest.scenes[0].targetSeconds, 30);
+    assert.ok(manifest.scenes[0].speechSeconds > 0);
     assert.equal(
       manifest.scenes[0].captions.map((cue: {text: string}) => cue.text).join(' '),
       'First scene.',

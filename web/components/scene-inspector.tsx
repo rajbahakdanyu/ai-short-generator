@@ -20,7 +20,7 @@ import {type CameraMotion, FPS, maxSceneFrames} from '../../src/project.ts';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
 import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
-import {newRecording, newVisual} from '../scene-state.ts';
+import {durationBudgetStatus, newRecording, newVisual} from '../scene-state.ts';
 import {CaptionEditor} from './caption-editor.tsx';
 import {Thumbnail} from './preview.tsx';
 
@@ -551,6 +551,7 @@ export function SceneInspector({
 }) {
   const narrationPicker = useRef<HTMLInputElement>(null);
   const patch = (update: Partial<DraftScene>) => patchScene(scene.id, update);
+  const durationBudget = durationBudgetStatus(scene);
 
   async function replaceNarration(file?: File) {
     if (
@@ -684,6 +685,28 @@ export function SceneInspector({
             }
           }}
         />
+        <NumberInput
+          label="Planned speech budget (seconds)"
+          description={
+            durationBudget
+              ? `Measured speech ${durationBudget.measuredSeconds.toFixed(1)}s · budget ${durationBudget.targetSeconds.toFixed(1)}s`
+              : 'Soft target only; recordings are never truncated automatically.'
+          }
+          min={0.1}
+          max={120}
+          decimalScale={2}
+          value={scene.targetSeconds ?? ''}
+          onChange={(value) => {
+            if (value === '' || (typeof value === 'number' && value >= 0.1 && value <= 120))
+              patch({targetSeconds: typeof value === 'number' ? value : undefined});
+          }}
+        />
+        {durationBudget && durationBudget.differenceSeconds > 0.5 && (
+          <Alert color="orange" title="Speech exceeds its planned budget">
+            The recording is {durationBudget.differenceSeconds.toFixed(1)} seconds over target. Shorten the
+            narration or raise the budget; Studio will not cut off the audio.
+          </Alert>
+        )}
         <div>
           <Button
             type="button"

@@ -45,6 +45,7 @@ export function PaidDialog({
   const [videoKey, setVideoKey] = useState('');
   const [storyTemplate, setStoryTemplate] = useState<StoryTemplate>('question');
   const [storyBeats, setStoryBeats] = useState('');
+  const [targetDurationSeconds, setTargetDurationSeconds] = useState(45);
   const [reviewed, setReviewed] = useState(false);
   const [resumeLimit, setResumeLimit] = useState(spendingLimit);
   const [useBudget, setUseBudget] = useState(false);
@@ -95,6 +96,7 @@ export function PaidDialog({
               topic: topic.trim(),
               storyTemplate: !resume && mode === 'plan' ? storyTemplate : undefined,
               storyBeats: !resume && mode === 'plan' ? storyBeats.trim() || undefined : undefined,
+              targetDurationSeconds: !resume && mode === 'plan' ? targetDurationSeconds : undefined,
               mode,
               video: !resume && mode !== 'plan' && video,
               videoKey: videoKey.trim() || undefined,
@@ -102,12 +104,16 @@ export function PaidDialog({
                 !resume && mode !== 'plan'
                   ? {
                       title: draft.title,
-                      scenes: draft.scenes.map(({name, narration, imagePrompt, sources}) => ({
-                        name,
-                        narration,
-                        imagePrompt,
-                        sources,
-                      })),
+                      scenes: draft.scenes.map(
+                        ({name, narration, imagePrompt, sources, targetSeconds, speechSeconds}) => ({
+                          name,
+                          narration,
+                          imagePrompt,
+                          sources,
+                          targetSeconds,
+                          speechSeconds,
+                        }),
+                      ),
                     }
                   : undefined,
               resumeLimit: resume ? resumeLimit : undefined,
@@ -127,6 +133,13 @@ export function PaidDialog({
                 value={topic}
                 maxLength={4000}
                 onChange={(event) => setTopic(event.currentTarget.value)}
+              />
+              <NumberInput
+                label="Target total duration (seconds)"
+                min={15}
+                max={180}
+                value={targetDurationSeconds}
+                onChange={(value) => setTargetDurationSeconds(typeof value === 'number' ? value : 45)}
               />
               <Select
                 label="Story structure"

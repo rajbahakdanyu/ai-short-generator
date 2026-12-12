@@ -123,7 +123,14 @@ export async function planLocalTopic(
   const start = stdout.indexOf('{');
   const end = stdout.lastIndexOf('}');
   if (start < 0 || end < start) throw new Error('The local model did not return a storyboard.');
-  return plan.parse(JSON.parse(stdout.slice(start, end + 1))) as LocalStoryboard;
+  const board = plan.parse(JSON.parse(stdout.slice(start, end + 1))) as LocalStoryboard;
+  return {
+    ...board,
+    scenes: board.scenes.map((scene) => ({
+      ...scene,
+      targetSeconds: settings.targetDurationSeconds / settings.scenes,
+    })),
+  };
 }
 
 export async function prepareLocalStoryboard(
@@ -362,6 +369,15 @@ export async function prepareLocalStoryboard(
     signal,
     speech,
   );
+  await writeJson(path, {
+    ...validatedBoard,
+    settings,
+    scenes: sceneMedia.map((scene, index) => {
+      const preparedScene = project.scenes[index];
+      if (!preparedScene) throw new Error(`Missing prepared duration for scene ${index + 1}.`);
+      return {...scene, speechSeconds: preparedScene.speechSeconds};
+    }),
+  });
   if (animated)
     project.scenes.forEach((scene, index) => {
       const item = validatedBoard.scenes[index];

@@ -342,6 +342,13 @@ the CLI. Structure instructions guide new scripts rather than supplying fixed
 copy; generated storyboards remain editable, and changing or cancelling the
 planning controls does not rewrite a reviewed storyboard.
 
+**Completed: #13, per-scene duration budgets.** Local and paid topic planning
+divide a chosen total duration into editable scene budgets. The measured speech
+duration is stored separately from timeline length, so Studio can compare it
+with the budget without changing or truncating the recording. Budgets and
+measurements persist through storyboard/project imports and exports; outdated
+recordings suppress stale comparisons.
+
 | Idea | Work                        | Completion criteria                                                                                                                             |
 | ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                |

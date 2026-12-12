@@ -44,6 +44,8 @@ export const sceneMetadata = z.object({
   kokoroVoice: kokoroVoiceSchema.optional(),
   imagePrompt: promptText.optional(),
   sources: z.string().max(4000).optional(),
+  targetSeconds: z.number().min(0.1).max(120).optional(),
+  speechSeconds: z.number().positive().max(120).optional(),
 });
 export const videoPlaybackSchema = z.enum(['loop', 'freeze']);
 const videoSettings = {

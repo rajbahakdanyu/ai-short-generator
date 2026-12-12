@@ -1,4 +1,4 @@
-import {Button, Modal, NativeSelect, Textarea, TextInput} from '@mantine/core';
+import {Button, Modal, NativeSelect, NumberInput, Textarea, TextInput} from '@mantine/core';
 import type {Dispatch, SetStateAction} from 'react';
 import type {LocalStoryboard} from '../../src/local-storyboard.ts';
 import type {LocalReview} from '../local-generation-state.ts';
@@ -87,6 +87,25 @@ function ReviewSceneFields({
   return (
     <fieldset className="storyboard-review-scene">
       <legend>Scene {index + 1}</legend>
+      <NumberInput
+        label="Planned speech budget (seconds)"
+        min={0.1}
+        max={120}
+        decimalScale={2}
+        value={scene.targetSeconds ?? ''}
+        onChange={(value) => {
+          if (value === '' || (typeof value === 'number' && value >= 0.1 && value <= 120))
+            patch((current) => ({...current, targetSeconds: typeof value === 'number' ? value : undefined}));
+        }}
+      />
+      {scene.speechSeconds !== undefined &&
+        scene.targetSeconds !== undefined &&
+        scene.speechSeconds > scene.targetSeconds + 0.5 && (
+          <p className="modal-note">
+            Measured narration is {scene.speechSeconds.toFixed(1)} seconds, above this budget. Increase the
+            budget or edit the narration before preparing media again.
+          </p>
+        )}
       <Textarea
         label="Narration"
         maxLength={4000}

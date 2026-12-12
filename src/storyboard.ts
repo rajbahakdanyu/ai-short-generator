@@ -135,8 +135,8 @@ export async function buildStoryboard(
     const output = join(assets, audio);
     const timing = prepared[index];
     if (timing?.voice) await copyFile(timing.voice, output);
-    const recordedFrames =
-      timing?.voice && timing.frames !== undefined ? timing.frames : await audioFrames(output, signal);
+    const speechFrames = await audioFrames(output, signal);
+    const recordedFrames = timing?.voice && timing.frames !== undefined ? timing.frames : speechFrames;
     // A duration supplied without a recording can extend generated speech but must never truncate it.
     const frames = Math.max(recordedFrames, timing?.frames ?? 0);
     const captions =
@@ -156,6 +156,8 @@ export async function buildStoryboard(
         narration: scene.narration,
         kokoroVoice: scene.kokoroVoice,
         imagePrompt: scene.imagePrompt,
+        targetSeconds: scene.targetSeconds,
+        speechSeconds: speechFrames / FPS,
         video,
         videoStart,
         videoEnd: Math.min(videoEnd, duration),
@@ -178,6 +180,8 @@ export async function buildStoryboard(
         narration: scene.narration,
         kokoroVoice: scene.kokoroVoice,
         imagePrompt: scene.imagePrompt,
+        targetSeconds: scene.targetSeconds,
+        speechSeconds: speechFrames / FPS,
         image,
         focalX: scene.focalX,
         focalY: scene.focalY,

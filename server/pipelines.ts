@@ -109,6 +109,7 @@ export async function queuePaid(
     topic?: string;
     storyTemplate?: StoryTemplate;
     storyBeats?: string;
+    targetDurationSeconds?: number;
     board?: z.infer<typeof paidBoardSchema>;
   },
   providers: PaidProviders,
@@ -142,6 +143,7 @@ export async function queuePaid(
     videoKey,
     storyTemplate: input.storyTemplate,
     storyBeats: input.storyBeats,
+    targetDurationSeconds: input.targetDurationSeconds,
     approvedBoard: input.board,
     async beforeRequest(stage) {
       signal.throwIfAborted();
@@ -201,6 +203,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
       narration: scene.narration,
       imagePrompt: scene.imagePrompt,
       kokoroVoice: scene.kokoroVoice,
+      targetSeconds: scene.targetSeconds,
       videoStart: scene.videoStart,
       videoEnd: scene.videoEnd,
       videoSpeed: scene.videoSpeed,

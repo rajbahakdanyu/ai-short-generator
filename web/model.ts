@@ -20,6 +20,8 @@ export type DraftScene = {
   voice?: Asset;
   kokoroVoice?: KokoroVoice;
   seconds?: number;
+  targetSeconds?: number;
+  speechSeconds?: number;
   frames?: number;
   imagePrompt?: string;
   videoStart?: number;
@@ -83,6 +85,7 @@ export type PaidInput = {
   topic: string;
   storyTemplate?: StoryTemplate;
   storyBeats?: string;
+  targetDurationSeconds?: number;
   mode: 'plan' | 'prepare' | 'export';
   selection: PaidSelection;
   video?: boolean;

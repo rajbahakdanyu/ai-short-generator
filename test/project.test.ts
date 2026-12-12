@@ -13,6 +13,7 @@ import {generateClip} from '../src/providers/video.ts';
 import {importFolder} from '../web/project-import.ts';
 import {
   applyBrandKit,
+  durationBudgetStatus,
   exportSceneTiming,
   exportStoryboard,
   newRecording,
@@ -462,7 +463,7 @@ test('reopening a prepared project preserves project-wide settings without remov
   const audioMix = {enabled: true, narrationVolume: 0.75, duckMusic: false};
   const project = {
     title: 'Clean video',
-    scenes: [scene],
+    scenes: [{...scene, targetSeconds: 8, speechSeconds: 9}],
     showCaptions: false,
     captionStyle,
     audioMix,
@@ -481,6 +482,8 @@ test('reopening a prepared project preserves project-wide settings without remov
   assert.deepEqual(imported.audioMix, audioMix);
   assert.deepEqual(imported.pronunciations, pronunciations);
   assert.deepEqual(imported.scenes[0].captions, scene.captions);
+  assert.equal(imported.scenes[0].targetSeconds, 8);
+  assert.equal(imported.scenes[0].speechSeconds, 9);
   const parsed = projectSchema.parse(project);
   assert.equal(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).showCaptions, false);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(parsed))).captionStyle, captionStyle);
@@ -573,6 +576,46 @@ test('export discards the imported frame count and captions after a narration ed
   assert.deepEqual(exportSceneTiming(imported), {frames: scene.frames, captions: scene.captions});
   const edited = {...imported, narration: 'A much longer replacement narration.', voiceOutdated: true};
   assert.deepEqual(exportSceneTiming(edited), {});
+});
+
+test('duration budgets retain measured speech and warn without changing playback length', () => {
+  const scene = {
+    id: 'budgeted',
+    name: 'Budgeted scene',
+    narration: 'A measured recording.',
+    targetSeconds: 8,
+    speechSeconds: 10,
+    voice: {kind: 'audio' as const, name: 'voice.wav', source: new Blob(['voice'])},
+  };
+  assert.deepEqual(durationBudgetStatus(scene), {
+    targetSeconds: 8,
+    measuredSeconds: 10,
+    differenceSeconds: 2,
+  });
+  assert.equal(durationBudgetStatus({...scene, voiceOutdated: true}), undefined);
+  assert.equal(newRecording(scene.voice, 12).speechSeconds, 12);
+
+  const storyboard = exportStoryboard({title: 'Budgeted', scenes: [scene]});
+  const parsed = storyboardSchema.parse(storyboard);
+  assert.equal(parsed.scenes[0].targetSeconds, 8);
+  assert.equal(parsed.scenes[0].speechSeconds, 10);
+  const project = projectSchema.parse({
+    title: 'Budgeted',
+    scenes: [
+      {
+        ...parsed.scenes[0],
+        image: 'scene-1.jpg',
+        audio: 'scene-1.wav',
+        frames: 300,
+        captions: [],
+      },
+    ],
+  });
+  assert.equal(project.scenes[0].targetSeconds, 8);
+  assert.equal(project.scenes[0].speechSeconds, 10);
+  assert.throws(() =>
+    storyboardSchema.parse({...storyboard, scenes: [{...storyboard.scenes[0], targetSeconds: 0}]}),
+  );
 });
 
 test('pronunciation edits invalidate only affected recordings without rewriting reviewed narration', () => {

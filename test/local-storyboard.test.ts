@@ -123,7 +123,9 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
     assert.equal(complete.forceRegenerate, true);
     const generated = await request(`jobs/${planned.body.id}/draft`);
     assert.equal(generated.body.kind, 'local-storyboard');
-    assert.deepEqual(generated.body.manifest.scenes, board.scenes);
+    assert.deepEqual(generated.body.manifest.scenes, [
+      {...board.scenes[0], targetSeconds: settings.targetDurationSeconds},
+    ]);
     assert.match(await readFile(join(directory, 'prompt.txt'), 'utf8'), /Target about 60 seconds/);
     assert.match(
       await readFile(join(directory, 'prompt.txt'), 'utf8'),

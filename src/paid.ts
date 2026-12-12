@@ -2,7 +2,7 @@ import {join} from 'node:path';
 import {z} from 'zod';
 import {readOptional, writeAtomic, writeJson} from './checkpoint.ts';
 import {audioFrames, fitVideoToScene, normalizeSpeech, toJpeg} from './media.ts';
-import {narrationCaptions, narrationText, type Project, promptText, sceneMetadata} from './project.ts';
+import {FPS, narrationCaptions, narrationText, type Project, promptText, sceneMetadata} from './project.ts';
 import {applyPronunciations, pronunciationsSchema} from './pronunciation.ts';
 import type {PaidProviders, RemoteConfig} from './providers/config.ts';
 import {generateImage} from './providers/image.ts';
@@ -31,17 +31,20 @@ type GenerationOptions = {
   approvedBoard?: z.infer<typeof paidBoardSchema>;
   storyTemplate?: StoryTemplate;
   storyBeats?: string;
+  targetDurationSeconds?: number;
 };
 
 async function generateBoard(
   script: RemoteConfig,
   topic: string,
   storyTemplate: StoryTemplate,
+  targetDurationSeconds: number,
   storyBeats?: string,
 ) {
   const system = [
-    'Write an accurate English educational Short with eight scenes and approximately 100 spoken words total.',
+    `Write an accurate English educational Short with eight scenes and approximately ${targetDurationSeconds} seconds of spoken narration.`,
     'Begin with a concise hook that fits the selected story structure. Skip intros and calls to subscribe.',
+    'Aim for about 150 spoken words per minute across the full storyboard.',
     storyTemplateInstruction(storyTemplate, storyBeats),
     'Return only a JSON object of the shape {"title":"...","scenes":[{"name":"...","narration":"...","imagePrompt":"..."}]}.',
     'Each narration is spoken text. Each image prompt describes a distinct portrait visual for that beat.',
@@ -54,7 +57,14 @@ async function generateBoard(
   } catch {
     throw new Error('The provider returned an invalid JSON storyboard.');
   }
-  return paidBoardSchema.omit({pronunciations: true}).parse(parsed);
+  const board = paidBoardSchema.omit({pronunciations: true}).parse(parsed);
+  return {
+    ...board,
+    scenes: board.scenes.map((scene) => ({
+      ...scene,
+      targetSeconds: targetDurationSeconds / board.scenes.length,
+    })),
+  };
 }
 
 export async function buildPaidShort(
@@ -69,6 +79,7 @@ export async function buildPaidShort(
     beforeRequest,
     storyTemplate = 'question',
     storyBeats,
+    targetDurationSeconds = 45,
   }: GenerationOptions = {},
 ): Promise<Project | string> {
   if (voice?.provider === 'kokoro') await kokoroRuntime();
@@ -82,7 +93,13 @@ export async function buildPaidShort(
     else {
       if (!script) throw new Error('Select a script provider to create the storyboard.');
       await beforeRequest?.('script');
-      board = await generateBoard({...script, signal}, topic, storyTemplate, storyBeats);
+      board = await generateBoard(
+        {...script, signal},
+        topic,
+        storyTemplate,
+        targetDurationSeconds,
+        storyBeats,
+      );
     }
     await writeJson(storyboardFile, board);
   }
@@ -171,6 +188,7 @@ export async function buildPaidShort(
         ...(videoKey ? {video: filename} : {image: filename}),
         audio,
         frames,
+        speechSeconds: frames / FPS,
         captions: narrationCaptions(scene.narration, frames),
       };
       await writeJson(finished, prepared);
