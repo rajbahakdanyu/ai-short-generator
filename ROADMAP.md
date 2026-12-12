@@ -167,6 +167,11 @@ verify that source notes, captions, transitions, rights metadata, and media
 bytes survive, while unsupported versions and missing prepared assets are
 rejected.
 
+**Completed: #47, visual/render regression tests.** A deterministic four-colour
+card now checks sampled pixels from a rendered landscape MP4 and verifies its
+1920x1080 output. Existing fixed-media render tests also exercise caption
+appearance, focal framing, transitions, and motion at selected frames.
+
 ## Phase 1: captions, narration, and finishing quality
 
 Depends on existing prepared-project timing and the foundation track.
