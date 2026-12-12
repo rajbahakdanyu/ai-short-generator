@@ -6,7 +6,7 @@ import {downloadAsset} from './asset-download.ts';
 import type {RemoteConfig} from './config.ts';
 import {ProviderHttpError, readProviderJson, request} from './http.ts';
 
-const videoModel = 'fal-ai/wan/v2.7/text-to-video';
+export const videoModel = 'fal-ai/wan/v2.7/text-to-video';
 const requestId = z.uuid();
 const pendingSubmission = 'pending';
 const queueStatus = z.object({

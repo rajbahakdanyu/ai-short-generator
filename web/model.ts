@@ -85,6 +85,15 @@ export type Job = {
     outputTokens?: number;
     totalTokens?: number;
   }[];
+  providerActivity?: {
+    id: string;
+    timestamp: number;
+    stage: 'script' | 'visual' | 'voice';
+    provider: string;
+    model: string;
+    outcome: 'started' | 'succeeded' | 'failed';
+    durationMs?: number;
+  }[];
   spendingLimit?: number;
   estimatedSpend?: number;
   estimatedRates?: {script: number; visual: number; voice: number};

@@ -146,6 +146,27 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         totalTokens: 1120,
       },
     ]);
+    assert.deepEqual(
+      plannedJob.providerActivity.map(
+        ({
+          stage,
+          provider,
+          model,
+          outcome,
+        }: {
+          stage: string;
+          provider: string;
+          model: string;
+          outcome: string;
+        }) => ({stage, provider, model, outcome}),
+      ),
+      [
+        {stage: 'script', provider: 'compatible', model: 'fixture', outcome: 'started'},
+        {stage: 'script', provider: 'compatible', model: 'fixture', outcome: 'succeeded'},
+      ],
+    );
+    assert.ok(plannedJob.providerActivity[1].durationMs >= 0);
+    assert.doesNotMatch(JSON.stringify(plannedJob), /fake-test-key/);
     assert.match(scriptPrompt, /common misconception/);
     assert.match(scriptPrompt, /State the claim\. Compare with evidence\./);
     assert.match(scriptPrompt, /60 seconds of spoken narration/);
@@ -181,6 +202,11 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     const failed = await waitFor(job.id, 'Failed');
     assert.equal(failed.resumable, true);
     assert.equal((await request(`jobs/${job.id}/draft`)).manifest.scenes[0].audio, 'scene-1.wav');
+    assert.ok(
+      failed.providerActivity.some(
+        ({stage, outcome}: {stage: string; outcome: string}) => stage === 'voice' && outcome === 'failed',
+      ),
+    );
 
     await studio?.close();
     failVoice = false;

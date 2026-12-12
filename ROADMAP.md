@@ -432,6 +432,11 @@ attempt/report updates are serialized to prevent lost counts. Confirmed billing
 is explicitly unavailable; no token total or estimate is presented as an
 invoice. The ledger contains no prompts, credentials, or raw provider payloads.
 
+**Completed: #39, provider activity log.** Paid provider operations record
+redacted stage, provider, model, outcome, and duration events in the saved job.
+Only the newest 250 events are retained; prompts, credentials, endpoint URLs,
+and raw provider errors are excluded.
+
 | Idea | Work                           | Completion criteria                                                                                                                   |
 | ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |

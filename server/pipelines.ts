@@ -9,12 +9,20 @@ import {planLocalTopic, prepareLocalStoryboard} from '../src/local-topic.ts';
 import {normalizeLogo, run, toWav} from '../src/media.ts';
 import {buildPaidShort, type PaidStage, type paidBoardSchema} from '../src/paid.ts';
 import {projectSchema} from '../src/project.ts';
+import type {ProviderActivityInput} from '../src/providers/activity.ts';
 import type {PaidProviders} from '../src/providers/config.ts';
 import type {ProviderTokenUsage} from '../src/providers/usage.ts';
 import {renderShort} from '../src/render.ts';
 import type {StoryTemplate} from '../src/story-templates.ts';
 import {buildStoryboard, readStoryboard} from '../src/storyboard.ts';
-import {estimatedSpend, type Job, jobDirectory, type ProviderReportedUsage, saveJob} from './jobs.ts';
+import {
+  appendProviderActivity,
+  estimatedSpend,
+  type Job,
+  jobDirectory,
+  type ProviderReportedUsage,
+  saveJob,
+} from './jobs.ts';
 import {exportRequest} from './requests.ts';
 import {type Upload, uploadPart} from './uploads.ts';
 
@@ -184,6 +192,12 @@ export async function queuePaid(
       await saveJob(id, job);
     });
   }
+  async function recordProviderActivity(activity: ProviderActivityInput) {
+    await updateLedger(async () => {
+      appendProviderActivity(job, activity);
+      await saveJob(id, job);
+    });
+  }
   const soundtrack = join(directory, 'soundtrack.source');
   const soundtrackExists = await stat(soundtrack).then(
     () => true,
@@ -203,6 +217,7 @@ export async function queuePaid(
     videoKey,
     beforeRequest: recordAttempt,
     onProviderUsage: recordProviderUsage,
+    onProviderActivity: recordProviderActivity,
     storyTemplate: input.storyTemplate,
     storyBeats: input.storyBeats,
     artDirection: input.artDirection,

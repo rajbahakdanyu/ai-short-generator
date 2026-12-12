@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {mkdir, readdir, readFile, rm, stat} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import type {z} from 'zod';
@@ -5,6 +6,7 @@ import {ifMissing, readOptional, writeJson} from '../src/checkpoint.ts';
 import type {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
 import {type PaidStage, paidBoardSchema} from '../src/paid.ts';
+import type {ProviderActivityEvent, ProviderActivityInput} from '../src/providers/activity.ts';
 import type {ProviderTokenUsage} from '../src/providers/usage.ts';
 
 export const jobDirectory = (id: string) => resolve('output', `studio-${id}`);
@@ -18,9 +20,25 @@ export type ProviderReportedUsage = {
   model: string;
   responses: number;
 } & ProviderTokenUsage;
+export const maxProviderActivityEvents = 250;
 
 export function estimatedSpend(usage: Usage, estimate: Estimate) {
   return usage.script * estimate.script + usage.visual * estimate.visual + usage.voice * estimate.voice;
+}
+
+export function appendProviderActivity(job: Job, activity: ProviderActivityInput) {
+  job.providerActivity = [
+    ...(job.providerActivity ?? []),
+    {
+      stage: activity.stage,
+      provider: activity.provider,
+      model: activity.model,
+      outcome: activity.outcome,
+      ...(activity.durationMs !== undefined ? {durationMs: activity.durationMs} : {}),
+      id: randomUUID(),
+      timestamp: Date.now(),
+    },
+  ].slice(-maxProviderActivityEvents);
 }
 
 export type Job = {
@@ -33,6 +51,7 @@ export type Job = {
   startedAt: number;
   usage?: Usage;
   providerReportedUsage?: ProviderReportedUsage[];
+  providerActivity?: ProviderActivityEvent[];
   estimate?: Estimate;
   paid?: {mode: 'plan' | 'prepare' | 'export'; video: boolean; fingerprint: string};
   local?: {
@@ -105,6 +124,7 @@ export function jobStatus(job: Job) {
     startedAt: job.startedAt,
     usage: job.usage,
     providerReportedUsage: job.providerReportedUsage,
+    providerActivity: job.providerActivity,
     spendingLimit: job.estimate?.limit,
     estimatedSpend: job.usage && job.estimate ? estimatedSpend(job.usage, job.estimate) : undefined,
     estimatedRates: job.estimate

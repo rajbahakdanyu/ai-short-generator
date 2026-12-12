@@ -127,6 +127,22 @@ export function ExportDialog({
               <p>No charge estimate is available; per-request rates were not provided.</p>
             )}
             <p>Confirmed provider billing: unavailable in Studio.</p>
+            {job.providerActivity?.length ? (
+              <details>
+                <summary>Provider activity ({job.providerActivity.length} events)</summary>
+                <ul>
+                  {job.providerActivity.map((event) => (
+                    <li key={event.id}>
+                      {new Date(event.timestamp).toLocaleTimeString()} · {event.stage} · {event.provider} /{' '}
+                      {event.model} · {event.outcome}
+                      {event.durationMs !== undefined && ` · ${(event.durationMs / 1000).toFixed(1)} s`}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <p>No provider activity has been recorded.</p>
+            )}
           </div>
         )}
         {pollError && <Alert color="yellow">{pollError}</Alert>}

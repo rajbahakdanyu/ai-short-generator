@@ -13,11 +13,12 @@ import {
   sourceMaterialSchema,
 } from './project.ts';
 import {applyPronunciations, pronunciationsSchema} from './pronunciation.ts';
+import type {ProviderActivityInput} from './providers/activity.ts';
 import type {PaidProviders, RemoteConfig} from './providers/config.ts';
 import {generateImage} from './providers/image.ts';
 import {generateScript} from './providers/script.ts';
 import type {ProviderTokenUsage} from './providers/usage.ts';
-import {generateClip} from './providers/video.ts';
+import {generateClip, videoModel} from './providers/video.ts';
 import {generateVoice} from './providers/voice.ts';
 import {type StoryTemplate, storyTemplateInstruction} from './story-templates.ts';
 import {generateNarration, kokoroRuntime} from './storyboard.ts';
@@ -44,6 +45,7 @@ type GenerationOptions = {
     model: string,
     usage: ProviderTokenUsage,
   ) => Promise<void>;
+  onProviderActivity?: (activity: ProviderActivityInput) => Promise<void>;
   report?: (detail: string, progress: number) => Promise<void>;
   videoKey?: string;
   signal?: AbortSignal;
@@ -109,6 +111,7 @@ export async function buildPaidShort(
     approvedBoard,
     beforeRequest,
     onProviderUsage,
+    onProviderActivity,
     storyTemplate = 'question',
     storyBeats,
     artDirection,
@@ -120,6 +123,32 @@ export async function buildPaidShort(
     ...config,
     onUsage: (usage) => onProviderUsage?.(stage, config.provider, config.model, usage),
   });
+  async function withActivity<T>(
+    stage: PaidStage,
+    provider: string,
+    model: string,
+    operation: () => Promise<T>,
+  ) {
+    const activity = {stage, provider, model};
+    await onProviderActivity?.({...activity, outcome: 'started'});
+    const startedAt = Date.now();
+    let result: T;
+    try {
+      result = await operation();
+    } catch (problem) {
+      try {
+        await onProviderActivity?.({...activity, outcome: 'failed', durationMs: Date.now() - startedAt});
+      } catch (activityError) {
+        throw new AggregateError(
+          [problem, activityError],
+          'Provider operation failed and its activity could not be saved.',
+        );
+      }
+      throw problem;
+    }
+    await onProviderActivity?.({...activity, outcome: 'succeeded', durationMs: Date.now() - startedAt});
+    return result;
+  }
   if (voice?.provider === 'kokoro') await kokoroRuntime();
   const storyboardFile = join(directory, 'storyboard.json');
   const saved = await readOptional(storyboardFile);
@@ -131,14 +160,16 @@ export async function buildPaidShort(
     else {
       if (!script) throw new Error('Select a script provider to create the storyboard.');
       await beforeRequest?.('script');
-      board = await generateBoard(
-        {...withUsage('script', script), signal},
-        topic,
-        storyTemplate,
-        targetDurationSeconds,
-        artDirection,
-        storyBeats,
-        sourceMaterial,
+      board = await withActivity('script', script.provider, script.model, () =>
+        generateBoard(
+          {...withUsage('script', script), signal},
+          topic,
+          storyTemplate,
+          targetDurationSeconds,
+          artDirection,
+          storyBeats,
+          sourceMaterial,
+        ),
       );
     }
     await writeJson(storyboardFile, board);
@@ -195,12 +226,17 @@ export async function buildPaidShort(
         });
         if (!videoKey) await beforeRequest?.('visual');
         const bytes = videoKey
-          ? await generateClip(videoKey, prompt, join(directory, `${id}.fal-request`), {
-              signal,
-              report: (status) => update(index, status),
-              beforeSubmit: () => beforeRequest?.('visual'),
-            })
-          : image && (await generateImage({...withUsage('visual', image), signal}, prompt));
+          ? await withActivity('visual', 'fal', videoModel, () =>
+              generateClip(videoKey, prompt, join(directory, `${id}.fal-request`), {
+                signal,
+                report: (status) => update(index, status),
+                beforeSubmit: () => beforeRequest?.('visual'),
+              }),
+            )
+          : image &&
+            (await withActivity('visual', image.provider, image.model, () =>
+              generateImage({...withUsage('visual', image), signal}, prompt),
+            ));
         if (!bytes) throw new Error('Select an image provider.');
         await writeAtomic(visual, bytes);
       }
@@ -220,7 +256,9 @@ export async function buildPaidShort(
           await beforeRequest?.('voice');
           await writeAtomic(
             speech,
-            await generateVoice({...withUsage('voice', voice), signal}, speechTexts[index]),
+            await withActivity('voice', voice.provider, voice.model, () =>
+              generateVoice({...withUsage('voice', voice), signal}, speechTexts[index]),
+            ),
           );
         }
         await normalizeSpeech(speech, voicePath, signal);
