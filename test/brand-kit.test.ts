@@ -230,7 +230,7 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
             audio: 'scene-2.wav',
             focalX: 100,
             motion: {mode: 'none'},
-            transition: {type: 'fade', durationFrames: 15},
+            transition: {type: 'fade', durationFrames: aspectRatio === 'landscape' ? 1 : 15},
           },
           {
             ...project.scenes[0],
@@ -247,6 +247,13 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
         ],
       });
       const video = await renderShort(directory);
+      if (aspectRatio === 'landscape') {
+        const firstFadeFrame = await framePixels(video, 3, join(directory, 'single-frame-fade.rgb'));
+        assert.ok(
+          meanPixelValue(firstFadeFrame) > 20,
+          'one-frame fade should show its incoming frame immediately',
+        );
+      }
       if (aspectRatio === 'portrait') {
         const fadeStart = await framePixels(video, 3, join(directory, 'fade-start.rgb'));
         const fadeEnd = await framePixels(video, 3.5, join(directory, 'fade-end.rgb'));

@@ -157,22 +157,28 @@ export function Preview({
   const scale = stageBounds
     ? Math.min(stageBounds.width / dimensions.width, stageBounds.height / dimensions.height)
     : 1;
-  const start = scope === 'scene' ? 0 : sceneStart;
-  const visible = scope === 'scene' ? [scenes[selectedIndex]] : scenes;
+  const scenePreviewStart = selectedIndex > 0 ? framesFor(scenes[selectedIndex - 1]) : 0;
+  const start = scope === 'scene' ? scenePreviewStart : sceneStart;
+  const visible =
+    scope === 'scene' && selectedIndex > 0
+      ? scenes.slice(selectedIndex - 1, selectedIndex + 1)
+      : scope === 'scene'
+        ? [scenes[selectedIndex]]
+        : scenes;
   const inputProps: PreviewCompositionProps = {
     preview: true,
     title,
     aspectRatio,
     branding: branding ? ({...branding, logo: urlFor(branding.logo)} satisfies PlaybackBranding) : undefined,
     safeArea: guides ? safeArea : undefined,
-    firstIndex: scope === 'scene' ? selectedIndex : 0,
+    firstIndex: scope === 'scene' ? Math.max(0, selectedIndex - 1) : 0,
     sceneCount: scenes.length,
     showCaptions: showCaptions !== false && captions,
     captionStyle,
     music: mixingEnabled ? undefined : urlFor(music),
     musicVolume,
     mixedAudio: mixingEnabled ? mixedAudio : undefined,
-    mixedAudioStartFrame: mixingEnabled && scope === 'scene' ? sceneStart : 0,
+    mixedAudioStartFrame: mixingEnabled && scope === 'scene' ? sceneStart - scenePreviewStart : 0,
     scenes: visible.map((scene) => ({
       narration: scene.narration,
       frames: framesFor(scene),
@@ -198,7 +204,15 @@ export function Preview({
     inputProps.music,
     inputProps.mixedAudio,
     inputProps.mixedAudioStartFrame,
-    inputProps.scenes.map(({audio, image, video}) => [audio, image, video]),
+    inputProps.scenes.map(({audio, image, video, motion, transition, focalX, focalY}) => [
+      audio,
+      image,
+      video,
+      motion,
+      transition,
+      focalX,
+      focalY,
+    ]),
   ]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: A new Player must seek to the selected scene after its assets change.
   useEffect(() => {

@@ -351,13 +351,18 @@ export function Short({
           transition?.type === 'fade' || transition?.type === 'crossfade'
             ? Math.min(transition.durationFrames, scene.frames)
             : 0;
-        const transitionFrame = Math.max(0, Math.min(durationFrames - 1, frame - startFrame));
+        const transitionElapsed = frame - startFrame;
+        const transitionActive = transitionElapsed >= 0 && transitionElapsed < durationFrames;
         const opacity =
           durationFrames > 0
-            ? interpolate(transitionFrame, [0, Math.max(1, durationFrames - 1)], [0, 1], {
-                extrapolateLeft: 'clamp',
-                extrapolateRight: 'clamp',
-              })
+            ? durationFrames === 1
+              ? 1
+              : interpolate(
+                  Math.min(durationFrames - 1, transitionElapsed),
+                  [0, durationFrames - 1],
+                  [0, 1],
+                  {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+                )
             : 1;
         const slide = (
           <Slide
@@ -379,7 +384,7 @@ export function Short({
             from={startFrame}
             durationInFrames={scene.frames}
           >
-            {transition?.type === 'crossfade' && index > 0 && transitionFrame < durationFrames ? (
+            {transition?.type === 'crossfade' && index > 0 && transitionActive ? (
               <AbsoluteFill>
                 <Freeze frame={timeline[index - 1].scene.frames - 1} active>
                   <Slide
