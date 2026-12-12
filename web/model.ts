@@ -107,6 +107,7 @@ export type StudioDialog =
   | 'new'
   | 'sample'
   | 'export'
+  | 'diagnostics'
   | 'paid'
   | 'brand-kits'
   | 'import'

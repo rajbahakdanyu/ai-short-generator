@@ -22,6 +22,7 @@ import {generateClip} from '../src/providers/video.ts';
 import {generateNarration} from '../src/storyboard.ts';
 import {subtitleText} from '../src/subtitles.ts';
 import {visualGenerationPrompt} from '../src/visual-prompt.ts';
+import {collectDiagnostics} from './diagnostics.ts';
 import {isLocalRequest, json, mediaType, readJson, serveMedia} from './http.ts';
 import {createJobRunner, type PendingJob} from './job-runner.ts';
 import {
@@ -550,6 +551,8 @@ export function studioApi(): Plugin {
     if (req.method !== 'POST' && req.method !== 'DELETE') return notFound(res);
     if (req.headers['x-short-studio'] !== '1')
       return json(res, 403, {error: 'Studio request header missing.'});
+    if (req.method === 'POST' && path === '/api/studio/diagnostics')
+      return json(res, 200, await collectDiagnostics(await readJson(req)));
     if (req.method === 'POST' && path === '/api/studio/cache/clear') {
       if (!runner.claim()) return busy(res);
       try {

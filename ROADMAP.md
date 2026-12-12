@@ -457,13 +457,20 @@ redacted stage, provider, model, outcome, and duration events in the saved job.
 Only the newest 250 events are retained; prompts, credentials, endpoint URLs,
 and raw provider errors are excluded.
 
+**Completed: #40, diagnostics wizard.** Generate → System diagnostics checks
+the Studio runtime, FFmpeg tools, Remotion browser cache, and configured local
+generation runtimes and model files. Missing dependencies include relevant
+manual setup guidance. Checks are read-only: they do not install packages,
+download models, change settings, or contact paid providers; users review and
+confirm setup actions themselves.
+
 | Idea | Work                           | Completion criteria                                                                                                                   |
 | ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |
 | #37  | Cost ledger                    | Attempts, usage reported by providers, and estimates are distinct; missing billing data is never presented as a confirmed cost.       |
 | #39  | Provider activity log          | Redacted stage/provider/model/outcome/timing events help diagnose failures without storing credentials or prompts by default.         |
 | #34  | Timing breakdown and estimates | Measured stage times are visible; estimates indicate uncertainty and use relevant hardware/model history.                             |
-| #40  | Diagnostics wizard             | Checks each dependency with actionable guidance; proposed installations or environment changes require confirmation.                  |
+| #40  | Diagnostics wizard             | **Complete:** checks runtime and configured local-generation dependencies with actionable, read-only guidance.                        |
 | #31  | Model manager                  | Models show size, capabilities, provenance, licence, and usage; downloads verify integrity and removal warns about dependencies.      |
 | #32  | Hardware-aware suggestions     | Settings are based on measured capabilities and tested compatibility, with a manual override and clear trade-offs.                    |
 | #33  | Quick-draft mode               | Low-cost drafts are visibly identified; upgrading approved scenes shows what changes and what additional work/cost is required.       |

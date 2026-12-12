@@ -133,6 +133,14 @@ test('imports, edits, replaces narration, saves/reopens, and exports without pai
     );
     await expect(page.getByText('Voice ready', {exact: true})).toBeVisible();
 
+    await page.getByRole('button', {name: 'Generate', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'System diagnostics'}).click();
+    const diagnosticsDialog = page.getByRole('dialog', {name: 'System diagnostics'});
+    await expect(diagnosticsDialog.getByText('Checks are read-only.')).toBeVisible();
+    await expect(diagnosticsDialog.getByText('Node.js', {exact: true})).toBeVisible();
+    await expect(diagnosticsDialog.getByText('FFmpeg', {exact: true})).toBeVisible();
+    await page.keyboard.press('Escape');
+
     const [draftDownload] = await Promise.all([
       page.waitForEvent('download'),
       (async () => {

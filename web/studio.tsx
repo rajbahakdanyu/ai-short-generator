@@ -16,6 +16,7 @@ import {SceneInspector} from './components/scene-inspector.tsx';
 import {ScenePanel} from './components/scene-panel.tsx';
 import {SceneTimeline} from './components/scene-timeline.tsx';
 import {Topbar} from './components/topbar.tsx';
+import {DiagnosticsDialog} from './dialogs/diagnostics-dialog.tsx';
 import {ExportDialog} from './dialogs/export-dialog.tsx';
 import {LocalGenerationDialog} from './dialogs/local-generation-dialog.tsx';
 import {LocalReviewDialog} from './dialogs/local-review-dialog.tsx';
@@ -513,6 +514,7 @@ export function Studio() {
         open={(next) => void library.replaceDraft(next)}
       />
       <LocalGenerationDialog opened={dialog === 'local'} close={closeDialog} local={local} busy={busy} />
+      <DiagnosticsDialog opened={dialog === 'diagnostics'} close={closeDialog} settings={local.settings} />
       <PasteScriptDialog
         opened={dialog === 'script'}
         close={closeDialog}

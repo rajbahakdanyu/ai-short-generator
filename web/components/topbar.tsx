@@ -1,5 +1,6 @@
 import {Button, Menu, Tooltip} from '@mantine/core';
 import {
+  Activity,
   ArrowDownToLine,
   ChevronDown,
   Clapperboard,
@@ -131,6 +132,9 @@ export function Topbar({
               </Menu.Item>
               <Menu.Divider />
               <Menu.Item onClick={() => openLocal('models')}>Local model settings</Menu.Item>
+              <Menu.Item leftSection={<Activity size={15} />} onClick={() => openDialog('diagnostics')}>
+                System diagnostics
+              </Menu.Item>
               <Menu.Item onClick={openHistory}>Generation history</Menu.Item>
             </Menu.Dropdown>
           </Menu>

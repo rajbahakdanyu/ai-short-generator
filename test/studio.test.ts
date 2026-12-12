@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile} from 'node:fs/promises';
 import {createServer as createHttpServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -563,8 +563,38 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('hooks', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('preflight', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('diagnostics', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
+    const diagnostics = await expect('diagnostics', 200, undefined, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({format: 'animated'}),
+    });
+    assert.equal(typeof diagnostics.checkedAt, 'string');
+    assert.ok(Array.isArray(diagnostics.checks));
+    assert.ok(diagnostics.checks.some((check: {id: string}) => check.id === 'ffmpeg'));
+    assert.ok(
+      diagnostics.checks.some(
+        (check: {id: string; status: string}) =>
+          check.id === 'image-model' && check.status === 'not-required',
+      ),
+    );
+    assert.ok(
+      diagnostics.checks.some(
+        (check: {id: string; status: string; guidance?: string}) =>
+          check.id === 'script-model' &&
+          check.status === 'missing' &&
+          check.guidance?.includes('Local model settings'),
+      ),
+    );
+    assert.ok(
+      diagnostics.checks.every((check: {status: string}) =>
+        ['ready', 'missing', 'error', 'not-required'].includes(check.status),
+      ),
+    );
+    assert.ok(!(await readdir(directory)).includes('.local-models'));
+    assert.ok(!(await readdir(directory)).includes('.kokoro'));
     const cacheDirectory = join(directory, 'output', 'local-generation-cache');
     await mkdir(cacheDirectory, {recursive: true});
     const cacheMarker = join(cacheDirectory, 'marker');
