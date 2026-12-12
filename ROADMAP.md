@@ -5,7 +5,7 @@ to implement them all in one change. Numbers below match the original idea list.
 Deliver independently useful milestones and keep the existing local-first
 workflow working throughout.
 
-**Current delivery scope: Phase 3 is complete; Phase 4 is underway.** Later phases remain planned.
+**Current delivery scope: Phase 4 is complete; Phase 5 is underway.** Later phases remain planned.
 
 ## First milestone: subtitle delivery
 
@@ -160,6 +160,12 @@ These are delivery safeguards, not features to postpone until the end.
 Start with tests directly required by the first milestone. Select a permanent
 browser test runner before expanding #46; do not add a broad test platform merely
 to finish the subtitle change.
+
+**Completed: #48, project-format compatibility tests.** Fixtures cover
+unversioned projects/storyboards and version 1 prepared projects. Import tests
+verify that source notes, captions, transitions, rights metadata, and media
+bytes survive, while unsupported versions and missing prepared assets are
+rejected.
 
 ## Phase 1: captions, narration, and finishing quality
 

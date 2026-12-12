@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "title": "Version one compatibility",
+  "artDirection": "Warm documentary light",
+  "sourceMaterial": "A reviewed source passage.",
+  "aspectRatio": "square",
+  "exportQuality": {
+    "preset": "compact"
+  },
+  "showCaptions": false,
+  "audioMix": {
+    "enabled": true,
+    "narrationVolume": 0.8,
+    "duckMusic": true
+  },
+  "scenes": [
+    {
+      "name": "Retained source",
+      "narration": "A reviewed line survives.",
+      "sources": "Source: example.test/article",
+      "sourceVerified": true,
+      "mediaAttribution": "Example Photographer",
+      "mediaLicense": "CC BY 4.0",
+      "mediaTags": ["documentary", "archive"],
+      "image": "scene-1.jpg",
+      "audio": "scene-1.wav",
+      "frames": 90,
+      "captions": [
+        {
+          "text": "A reviewed line survives.",
+          "start": 0,
+          "end": 2.8
+        }
+      ],
+      "transition": {
+        "type": "fade",
+        "durationFrames": 15
+      },
+      "focalX": 35,
+      "focalY": 60
+    }
+  ]
+}

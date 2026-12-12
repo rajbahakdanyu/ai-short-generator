@@ -572,6 +572,50 @@ test('legacy prepared-project and storyboard fixtures remain importable', async 
   assert.equal(storyboardSchema.safeParse({...storyboard, version: 2}).success, false);
 });
 
+test('versioned projects retain source, edit, rights, and asset data on import', async () => {
+  const project = JSON.parse(
+    await readFile(new URL('./fixtures/version-1-project.json', import.meta.url), 'utf8'),
+  );
+  assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(projectSchema.parse(project)))), project);
+
+  const files = [
+    new File([JSON.stringify(project)], 'project.json'),
+    new File(['image bytes'], 'scene-1.jpg'),
+    new File(['audio bytes'], 'scene-1.wav'),
+  ];
+  for (const file of files)
+    Object.defineProperty(file, 'webkitRelativePath', {
+      value: file.name === 'project.json' ? 'version-one/project.json' : `version-one/assets/${file.name}`,
+    });
+
+  const imported = await importFolder(files);
+  assert.equal(imported.title, project.title);
+  assert.equal(imported.aspectRatio, 'square');
+  assert.deepEqual(imported.exportQuality, {preset: 'compact'});
+  assert.equal(imported.showCaptions, false);
+  assert.deepEqual(imported.audioMix, project.audioMix);
+  assert.equal(imported.sourceMaterial, project.sourceMaterial);
+  assert.equal(imported.artDirection, project.artDirection);
+  assert.equal(imported.scenes[0].sourceVerified, true);
+  assert.deepEqual(imported.scenes[0].captions, project.scenes[0].captions);
+  assert.deepEqual(imported.scenes[0].transition, project.scenes[0].transition);
+  assert.deepEqual(imported.scenes[0].media?.tags, project.scenes[0].mediaTags);
+  assert.equal(imported.scenes[0].media?.attribution, project.scenes[0].mediaAttribution);
+  assert.equal(imported.scenes[0].media?.license, project.scenes[0].mediaLicense);
+  assert.ok(imported.scenes[0].media?.source instanceof Blob);
+  assert.equal(await imported.scenes[0].media.source.text(), 'image bytes');
+  assert.ok(imported.scenes[0].voice?.source instanceof Blob);
+  assert.equal(await imported.scenes[0].voice.source.text(), 'audio bytes');
+
+  const missingAssets = new File([JSON.stringify(project)], 'project.json');
+  Object.defineProperty(missingAssets, 'webkitRelativePath', {value: 'incomplete/project.json'});
+  await assert.rejects(importFolder([missingAssets]), /missing prepared media/);
+
+  const unsupported = new File([JSON.stringify({...project, version: 2})], 'project.json');
+  Object.defineProperty(unsupported, 'webkitRelativePath', {value: 'unsupported/project.json'});
+  await assert.rejects(importFolder([unsupported]), /expected 1/);
+});
+
 test('reopening a prepared project preserves project-wide settings without removing cues', async () => {
   const captionStyle = {
     preset: 'documentary',
