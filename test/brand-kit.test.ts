@@ -33,7 +33,7 @@ async function frameHash(path: string, seconds: number, output: string, crop = '
     .digest('hex');
 }
 
-test('brand title and end cards render in preview/export composition without changing scene duration', async () => {
+test('brand cards and canvas ratios render without changing scene duration', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'brand-kit-test-'));
   const assets = join(directory, 'assets');
   try {
@@ -149,6 +149,25 @@ test('brand title and end cards render in preview/export composition without cha
     const plainEnding = await frameHash(plainVideo, 2.5, join(directory, 'plain-ending.rgb'));
     assert.notEqual(plainOpening, brandedOpening);
     assert.notEqual(plainEnding, brandedEnding);
+
+    await writeJson(join(directory, 'project.json'), {
+      ...project,
+      aspectRatio: 'square',
+      branding: undefined,
+    });
+    const squareVideo = await renderShort(directory);
+    const {stdout: dimensions} = await run('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=width,height',
+      '-of',
+      'csv=s=x:p=0',
+      squareVideo,
+    ]);
+    assert.equal(dimensions.trim(), '1080x1080');
   } finally {
     await rm(directory, {recursive: true, force: true});
   }

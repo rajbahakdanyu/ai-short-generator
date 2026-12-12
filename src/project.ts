@@ -5,7 +5,7 @@ import {captionStyleSchema} from './caption-style.ts';
 import {diagramSchema} from './diagram.tsx';
 import {kokoroVoices} from './kokoro-voices.ts';
 import {pronunciationsSchema} from './pronunciation.ts';
-import {totalFramesFor} from './scene-layout.ts';
+import {aspectRatioSchema, defaultAspectRatio, totalFramesFor} from './scene-layout.ts';
 import {FPS} from './timing.ts';
 
 export {estimatedCaptions, FPS, narrationCaptions} from './timing.ts';
@@ -81,6 +81,7 @@ export const audioFilename = z.string().regex(/^scene-\d+\.wav$/);
 export const storyboardSchema = z.object({
   version: projectVersion,
   title: projectTitle,
+  aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
   audioMix: audioMixSchema.optional(),
@@ -113,6 +114,7 @@ export const projectSchema = z
   .object({
     version: projectVersion,
     title: projectTitle,
+    aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
     showCaptions: z.boolean().optional(),
     captionStyle: captionStyleSchema.optional(),
     audioMix: audioMixSchema.optional(),

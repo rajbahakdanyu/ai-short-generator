@@ -33,7 +33,11 @@ const scene = {
 test('unversioned prepared projects preserve editable metadata when saved again', () => {
   const input = {title: 'Demo', scenes: [scene], music: 'music.wav', musicVolume: 0.21};
   const prepared = projectSchema.parse(input);
-  assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {...input, version: 1});
+  assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {
+    ...input,
+    aspectRatio: 'portrait',
+    version: 1,
+  });
 });
 
 test('video trim and playback settings persist and reject invalid ranges', () => {
@@ -153,18 +157,21 @@ test('brand logos survive prepared-project and storyboard folder imports', async
     'storyboard.json',
     {
       title: 'Branded',
+      aspectRatio: 'square',
       branding: {...branding, logo: 'brand-logo.png'},
       scenes: [{name: 'Opening', narration: 'Hello', image: 'scene-1.jpg'}],
     },
     'brand-logo.png',
   );
   assert.equal(board.branding?.logo?.name, 'brand-logo.png');
+  assert.equal(board.aspectRatio, 'square');
 });
 
 test('video edit settings survive export requests and prepared project imports', async () => {
   const settings = {videoStart: 0.5, videoEnd: 1.75, videoSpeed: 2, videoPlayback: 'freeze' as const};
   const request = exportStoryboard({
     title: 'Video edit',
+    aspectRatio: 'square',
     scenes: [
       {
         id: 'scene-id',
@@ -184,9 +191,11 @@ test('video edit settings survive export requests and prepared project imports',
     },
     settings,
   );
+  assert.equal(request.aspectRatio, 'square');
 
   const manifest = {
     title: 'Video edit',
+    aspectRatio: 'landscape',
     scenes: [{...scene, image: undefined, video: 'scene-1.mp4', ...settings}],
   };
   const files = [
@@ -197,6 +206,7 @@ test('video edit settings survive export requests and prepared project imports',
   for (const file of files.slice(1))
     Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
   const imported = await importFolder(files);
+  assert.equal(imported.aspectRatio, 'landscape');
   assert.deepEqual(
     {
       videoStart: imported.scenes[0].videoStart,
@@ -205,6 +215,20 @@ test('video edit settings survive export requests and prepared project imports',
       videoPlayback: imported.scenes[0].videoPlayback,
     },
     settings,
+  );
+});
+
+test('aspect ratios validate and prepared project settings preserve the selected canvas', () => {
+  const project = projectSchema.parse({title: 'Demo', aspectRatio: 'square', scenes: [scene]});
+  assert.equal(project.aspectRatio, 'square');
+  assert.equal(projectSchema.parse({title: 'Demo', scenes: [scene]}).aspectRatio, 'portrait');
+  assert.equal(
+    projectSchema.safeParse({title: 'Demo', aspectRatio: 'cinema', scenes: [scene]}).success,
+    false,
+  );
+  assert.equal(
+    storyboardSchema.parse({title: 'Demo', scenes: [{narration: 'Hello'}]}).aspectRatio,
+    'portrait',
   );
 });
 

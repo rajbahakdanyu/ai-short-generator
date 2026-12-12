@@ -10,12 +10,23 @@ function namedScene(narration: string, index: number) {
 }
 
 async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
-  const {title, scenes, music, musicVolume, showCaptions, captionStyle, audioMix, branding, pronunciations} =
-    storyboardSchema.parse(input);
+  const {
+    title,
+    aspectRatio,
+    scenes,
+    music,
+    musicVolume,
+    showCaptions,
+    captionStyle,
+    audioMix,
+    branding,
+    pronunciations,
+  } = storyboardSchema.parse(input);
   const logo = branding?.logo ? await load(branding.logo, 'image') : undefined;
   if (branding?.logo && !logo) throw new Error('The storyboard brand logo is missing from this folder.');
   return {
     title,
+    aspectRatio,
     scenes: await Promise.all(
       scenes.map(async (scene, index) => ({
         ...namedScene(scene.narration, index),
@@ -50,13 +61,24 @@ async function loadVisual(scene: {video?: string; image?: string}, load: LoadAss
 }
 
 async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
-  const {title, scenes, music, musicVolume, showCaptions, captionStyle, audioMix, branding, pronunciations} =
-    projectSchema.parse(input);
+  const {
+    title,
+    aspectRatio,
+    scenes,
+    music,
+    musicVolume,
+    showCaptions,
+    captionStyle,
+    audioMix,
+    branding,
+    pronunciations,
+  } = projectSchema.parse(input);
   const fromAssets: LoadAsset = (file, kind) => load(`assets/${file}`, kind);
   const logo = branding?.logo ? await fromAssets(branding.logo, 'image') : undefined;
   if (branding?.logo && !logo) throw new Error('The project brand logo is missing from assets/.');
   return {
     title,
+    aspectRatio,
     scenes: await Promise.all(
       scenes.map(async (scene, index) => {
         const [media, voice] = await Promise.all([

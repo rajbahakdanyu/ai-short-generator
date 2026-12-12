@@ -191,6 +191,7 @@ export async function buildStoryboard(
     await normalizeLogo(board.branding.logo, join(assets, branding.logo), signal);
   return {
     title: board.title,
+    aspectRatio: board.aspectRatio,
     scenes,
     showCaptions: board.showCaptions,
     captionStyle: board.captionStyle,

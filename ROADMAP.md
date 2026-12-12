@@ -272,6 +272,12 @@ The existing portrait canvas and output duration remain unchanged; this
 foundation does not yet expose aspect-ratio controls. Focused layout tests and
 the existing subtitle and rendered-video checks pass.
 
+**Completed: #22, multiple aspect ratios.** Projects and editable drafts persist
+portrait, square, or landscape output. The selected canvas is shared by the
+preview player and Remotion export, while legacy projects default to portrait.
+Browser checks verified all three preview shapes and persistence; rendered
+output metadata verifies square exports at 1080x1080.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |

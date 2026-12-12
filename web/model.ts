@@ -5,6 +5,7 @@ import type {KokoroVoice} from '../src/kokoro-voices.ts';
 import type {Scene} from '../src/project.ts';
 import type {Pronunciation} from '../src/pronunciation.ts';
 import type {PaidSelection} from '../src/providers/catalog.ts';
+import type {AspectRatio} from '../src/scene-layout.ts';
 import {FPS, narrationCaptions} from '../src/timing.ts';
 
 export type Asset = {name: string; kind: 'image' | 'video' | 'audio'; source: string | Blob};
@@ -29,6 +30,7 @@ export type DraftScene = {
 };
 export type Draft = {
   title: string;
+  aspectRatio?: AspectRatio;
   scenes: DraftScene[];
   music?: Asset;
   musicVolume?: number;

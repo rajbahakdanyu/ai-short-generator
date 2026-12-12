@@ -4,8 +4,13 @@ import {Captions, Film} from 'lucide-react';
 import {memo, type RefObject, useEffect, useRef, useState} from 'react';
 import type {AudioMix} from '../../src/audio-mix.ts';
 import type {CaptionStyle} from '../../src/caption-style.ts';
-import {type PlaybackBranding, shortHeight, shortWidth} from '../../src/composition.tsx';
-import {compositionDimensions, defaultAspectRatio, sceneTimeline} from '../../src/scene-layout.ts';
+import type {PlaybackBranding} from '../../src/composition.tsx';
+import {
+  type AspectRatio,
+  compositionDimensions,
+  defaultAspectRatio,
+  sceneTimeline,
+} from '../../src/scene-layout.ts';
 import {FPS} from '../../src/timing.ts';
 import {assetUrl} from '../assets.ts';
 import {useAudioMix} from '../audio-mix-state.ts';
@@ -50,6 +55,7 @@ export function Preview({
   captionStyle,
   branding,
   title,
+  aspectRatio = defaultAspectRatio,
   audioMix,
   generationBusy,
   onMixing,
@@ -63,6 +69,7 @@ export function Preview({
   captionStyle?: CaptionStyle;
   branding?: DraftBranding;
   title: string;
+  aspectRatio?: AspectRatio;
   audioMix?: AudioMix;
   generationBusy: boolean;
   onMixing: (busy: boolean) => void;
@@ -73,7 +80,18 @@ export function Preview({
   const [guides, setGuides] = useState(false);
   const [safeArea, setSafeArea] = useState(suggestedSafeArea);
   const [urls, setUrls] = useState<Map<Blob, string>>(new Map());
+  const [stageBounds, setStageBounds] = useState<{width: number; height: number}>();
+  const stage = useRef<HTMLDivElement>(null);
   const objectUrls = useRef<Map<Blob, string>>(new Map());
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setStageBounds({width: entry.contentRect.width, height: entry.contentRect.height});
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   useEffect(
     () => () => {
       for (const url of objectUrls.current.values()) URL.revokeObjectURL(url);
@@ -135,12 +153,16 @@ export function Preview({
   }, [mixPending, onMixing]);
   const sceneStart =
     sceneTimeline(scenes.map((scene) => ({frames: framesFor(scene)})))[selectedIndex]?.startFrame ?? 0;
-  const dimensions = compositionDimensions(defaultAspectRatio);
+  const dimensions = compositionDimensions(aspectRatio);
+  const scale = stageBounds
+    ? Math.min(stageBounds.width / dimensions.width, stageBounds.height / dimensions.height)
+    : 1;
   const start = scope === 'scene' ? 0 : sceneStart;
   const visible = scope === 'scene' ? [scenes[selectedIndex]] : scenes;
   const inputProps: PreviewCompositionProps = {
     preview: true,
     title,
+    aspectRatio,
     branding: branding ? ({...branding, logo: urlFor(branding.logo)} satisfies PlaybackBranding) : undefined,
     safeArea: guides ? safeArea : undefined,
     firstIndex: scope === 'scene' ? selectedIndex : 0,
@@ -166,6 +188,7 @@ export function Preview({
   };
   const playerKey = JSON.stringify([
     scope,
+    aspectRatio,
     inputProps.title,
     inputProps.branding,
     inputProps.music,
@@ -230,14 +253,14 @@ export function Preview({
               : 'Audio mix ready'}
           </Text>
         ))}
-      <div className="monitor-stage" inert={mixPending || !!mix.error} aria-busy={mixPending}>
+      <div ref={stage} className="monitor-stage" inert={mixPending || !!mix.error} aria-busy={mixPending}>
         <Player
           key={playerKey}
           ref={player}
           component={PreviewComposition}
           inputProps={inputProps}
-          compositionWidth={shortWidth}
-          compositionHeight={shortHeight}
+          compositionWidth={dimensions.width}
+          compositionHeight={dimensions.height}
           durationInFrames={Math.max(
             1,
             inputProps.scenes.reduce((sum, scene) => sum + scene.frames, 0),
@@ -245,9 +268,8 @@ export function Preview({
           fps={FPS}
           controls
           style={{
-            height: '100%',
-            maxWidth: '100%',
-            aspectRatio: `${dimensions.width} / ${dimensions.height}`,
+            width: dimensions.width * scale,
+            height: dimensions.height * scale,
           }}
           errorFallback={({error}) => <p role="alert">Preview playback failed. {error.message}</p>}
         />

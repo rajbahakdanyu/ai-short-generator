@@ -213,6 +213,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       'storyboard',
       JSON.stringify({
         title: 'Round trip',
+        aspectRatio: 'square',
         musicVolume: 0.25,
         showCaptions: false,
         captionStyle,
@@ -234,6 +235,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     assert.equal(result.hasDraft, true);
     const draft = (await request(`jobs/${exported.id}/draft`)).manifest;
     assert.deepEqual(draft.scenes[0], {...manifest.scenes[0], frames: 36});
+    assert.equal(draft.aspectRatio, 'square');
     assert.equal(draft.musicVolume, 0.25);
     assert.equal(draft.showCaptions, false);
     assert.deepEqual(draft.captionStyle, captionStyle);
@@ -314,7 +316,7 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         '-ss',
         '0.3',
         '-vf',
-        'crop=1080:700:0:1000',
+        'crop=700:500:190:500',
         '-frames:v',
         '1',
         frame,

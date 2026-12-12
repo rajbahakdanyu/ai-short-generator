@@ -163,8 +163,17 @@ export async function queuePaid(
 }
 
 export async function queueExport(form: Upload, job: Job, id: string, signal: AbortSignal) {
-  const {title, scenes, musicVolume, showCaptions, captionStyle, audioMix, branding, pronunciations} =
-    exportRequest.parse(JSON.parse(String(form.fields.get('storyboard'))));
+  const {
+    title,
+    aspectRatio,
+    scenes,
+    musicVolume,
+    showCaptions,
+    captionStyle,
+    audioMix,
+    branding,
+    pronunciations,
+  } = exportRequest.parse(JSON.parse(String(form.fields.get('storyboard'))));
   const directory = jobDirectory(id);
   await mkdir(join(directory, 'assets'), {recursive: true});
 
@@ -200,7 +209,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   await writeFile(
     storyboard,
     `${JSON.stringify(
-      {title, scenes: source, showCaptions, captionStyle, audioMix, branding, pronunciations},
+      {title, aspectRatio, scenes: source, showCaptions, captionStyle, audioMix, branding, pronunciations},
       null,
       2,
     )}\n`,

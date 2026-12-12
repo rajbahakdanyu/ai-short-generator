@@ -37,6 +37,7 @@ export function exportSceneTiming(scene: DraftScene) {
 export function exportStoryboard(draft: Draft) {
   return {
     title: draft.title,
+    aspectRatio: draft.aspectRatio,
     musicVolume: draft.musicVolume,
     showCaptions: draft.showCaptions,
     captionStyle: draft.captionStyle,

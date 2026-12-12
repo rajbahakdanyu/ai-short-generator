@@ -16,10 +16,12 @@ import {
   videoPlaybackSchema,
 } from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
+import {aspectRatioSchema, defaultAspectRatio} from '../src/scene-layout.ts';
 import {idPattern} from './jobs.ts';
 
 export const exportRequest = z.object({
   title: projectTitle,
+  aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   musicVolume: z.number().min(0).max(1).optional(),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),

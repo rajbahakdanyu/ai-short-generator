@@ -4,6 +4,7 @@ import {exportBrandingSchema} from '../src/branding.ts';
 import {captionStyleSchema} from '../src/caption-style.ts';
 import {kokoroVoiceSchema, maxCaptions, maxScenes, projectVersion, sceneFrames} from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
+import {aspectRatioSchema, defaultAspectRatio} from '../src/scene-layout.ts';
 import {assetBlob} from './assets.ts';
 import type {Asset, Draft} from './model.ts';
 
@@ -18,6 +19,7 @@ const draftFile = z.object({
   format: z.literal('short-studio-draft'),
   version: projectVersion,
   title: z.string().max(200),
+  aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   showCaptions: z.boolean().optional(),
   captionStyle: captionStyleSchema.optional(),
   audioMix: audioMixSchema.optional(),
@@ -97,8 +99,18 @@ export async function downloadDraft(draft: Draft) {
 
 export async function openDraftFile(file: File): Promise<Draft> {
   if (file.size > maxFileBytes) throw new Error('Editable draft files support up to 256 MB.');
-  const {scenes, title, music, musicVolume, showCaptions, captionStyle, audioMix, branding, pronunciations} =
-    draftFile.parse(JSON.parse(await file.text()));
+  const {
+    scenes,
+    title,
+    aspectRatio,
+    music,
+    musicVolume,
+    showCaptions,
+    captionStyle,
+    audioMix,
+    branding,
+    pronunciations,
+  } = draftFile.parse(JSON.parse(await file.text()));
   async function decode(asset: z.infer<typeof encodedAsset> | undefined, kinds: Asset['kind'][]) {
     if (!asset) return;
     const {name, kind, data} = asset;
@@ -120,6 +132,7 @@ export async function openDraftFile(file: File): Promise<Draft> {
   }
   return {
     title,
+    aspectRatio,
     scenes: items,
     music: await decode(music, ['audio']),
     musicVolume,

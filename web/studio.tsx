@@ -356,6 +356,7 @@ export function Studio() {
               captionStyle={draft.captionStyle}
               branding={draft.branding}
               title={draft.title}
+              aspectRatio={draft.aspectRatio}
               audioMix={draft.audioMix}
               generationBusy={generationBusy}
               onMixing={setMixing}

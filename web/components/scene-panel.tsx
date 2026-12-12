@@ -1,7 +1,8 @@
-import {ActionIcon, Button, NumberInput, Switch, Tooltip} from '@mantine/core';
+import {ActionIcon, Button, NumberInput, Select, Switch, Tooltip} from '@mantine/core';
 import {Film, Image as ImageIcon, Layers, Music2, Plus, X} from 'lucide-react';
 import {memo, useRef} from 'react';
 import {defaultMusicVolume} from '../../src/audio-mix.ts';
+import {aspectRatioSchema, defaultAspectRatio} from '../../src/scene-layout.ts';
 import {type Asset, type Draft, type DraftScene, sceneNumber, secondsFor} from '../model.ts';
 import {AudioMixSettings} from './audio-mix-settings.tsx';
 import {CaptionSettings} from './caption-settings.tsx';
@@ -157,6 +158,21 @@ export function ScenePanel({
         onChange={(event) => {
           const showCaptions = event.currentTarget.checked;
           setDraft((current) => ({...current, showCaptions}));
+        }}
+      />
+      <Select
+        mx="md"
+        label="Canvas aspect ratio"
+        description="Applies to preview and exported video."
+        data={[
+          {value: 'portrait', label: 'Portrait (9:16)'},
+          {value: 'square', label: 'Square (1:1)'},
+          {value: 'landscape', label: 'Landscape (16:9)'},
+        ]}
+        value={draft.aspectRatio ?? defaultAspectRatio}
+        onChange={(value) => {
+          const parsed = aspectRatioSchema.safeParse(value);
+          if (parsed.success) setDraft((current) => ({...current, aspectRatio: parsed.data}));
         }}
       />
       <CaptionSettings

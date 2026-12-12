@@ -1,7 +1,7 @@
 import {Composition, registerRoot} from 'remotion';
 import {Short, shortHeight, shortWidth} from './composition.tsx';
 import {DiagramClip} from './diagram.tsx';
-import {compositionDimensions, totalFramesFor} from './scene-layout.ts';
+import {compositionDimensions, defaultAspectRatio, totalFramesFor} from './scene-layout.ts';
 import {FPS} from './timing.ts';
 
 registerRoot(() => (
@@ -13,7 +13,7 @@ registerRoot(() => (
       height={shortHeight}
       fps={FPS}
       durationInFrames={FPS}
-      defaultProps={{scenes: []}}
+      defaultProps={{scenes: [], aspectRatio: defaultAspectRatio}}
       calculateMetadata={({props}) => {
         const dimensions = compositionDimensions(props.aspectRatio);
         return {
