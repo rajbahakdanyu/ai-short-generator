@@ -404,6 +404,14 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     await expect('export', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('audio-mix', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
+    const unapprovedVisual = await fetch(`${base}/scene-visual`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({kind: 'image', prompt: 'A new scene visual.'}),
+    });
+    assert.equal(unapprovedVisual.status, 400);
+    assert.ok((await unapprovedVisual.json()).error);
     await expect('jobs/not-an-id', 404, 'Job not found.', {method: 'DELETE', headers});
     await expect(`jobs/${missingId}`, 404, 'Job not found.', {method: 'DELETE', headers});
     await expect(`jobs/${missingId}/cancel`, 404, 'Studio resource not found.', {method: 'POST', headers});
@@ -454,6 +462,11 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     await expect('voice', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
     await expect('audio-mix', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
+    await expect('scene-visual', 409, 'Another generation is running.', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({consent: true, kind: 'image', prompt: 'A new scene visual.'}),
+    });
     await expect(`jobs/${id}`, 409, 'Stop the generation before deleting it.', {method: 'DELETE', headers});
     assert.equal((await expect('jobs', 200, undefined))[0].phase, 'Running');
     await expect(`jobs/${id}/cancel`, 202, undefined, {method: 'POST', headers});

@@ -31,6 +31,7 @@ import {useProjectLibrary} from './library-state.ts';
 import {useLocalGeneration} from './local-generation-state.ts';
 import {
   type Asset,
+  type Draft,
   type DraftScene,
   freshScene,
   type Job,
@@ -48,6 +49,7 @@ export function Studio() {
   const [selectedId, setSelectedId] = useState(sampleDraft.scenes[0].id);
   const [error, setError] = useState('');
   const [voiceScene, setVoiceScene] = useState<string>();
+  const [visualScene, setVisualScene] = useState<string>();
   const [mixing, setMixing] = useState(false);
   const player = useRef<PlayerRef>(null);
   const [dialog, setDialog] = useState<StudioDialog>();
@@ -60,7 +62,7 @@ export function Studio() {
     getInitialValueInEffect: false,
   });
   const {job, setJob, running, pollError} = useStudioJobs();
-  const generationBusy = running || !!voiceScene;
+  const generationBusy = running || !!voiceScene || !!visualScene;
   const busy = generationBusy || mixing;
   const library = useProjectLibrary({draft, hydrated, setDraft, select: setSelectedId, setDialog, setError});
   const local = useLocalGeneration({running: busy, setJob, setDialog, setError});
@@ -69,6 +71,8 @@ export function Studio() {
     draft.scenes.findIndex((item) => item.id === selectedId),
   );
   const scene = draft.scenes[index];
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const issue = exportIssue(draft);
   const report = (problem: unknown) => setError(errorMessage(problem));
   const closeDialog = () => setDialog(undefined);
@@ -137,6 +141,64 @@ export function Studio() {
       report(problem);
     } finally {
       setVoiceScene(undefined);
+    }
+  }
+
+  async function regenerateVisual(
+    original: DraftScene,
+    selection: PaidSelection,
+    videoKey: string,
+    signal: AbortSignal,
+  ) {
+    if (!original.media || !original.imagePrompt?.trim()) return false;
+    setVisualScene(original.id);
+    setError('');
+    try {
+      const response = await post(
+        'scene-visual',
+        {
+          consent: true,
+          kind: original.media.kind,
+          prompt: original.imagePrompt,
+          selection: original.media.kind === 'image' ? selection.image : undefined,
+          videoKey: videoKey.trim() || undefined,
+        },
+        signal,
+      );
+      const blob = await response.blob();
+      const current = draftRef.current.scenes.find((item) => item.id === original.id);
+      if (!current || current.media !== original.media || current.imagePrompt !== original.imagePrompt)
+        throw new Error('The scene changed during regeneration. The generated visual was not applied.');
+      const currentIndex = draftRef.current.scenes.findIndex((item) => item.id === original.id);
+      const extension =
+        original.media.kind === 'video'
+          ? 'mp4'
+          : blob.type === 'image/jpeg'
+            ? 'jpg'
+            : blob.type === 'image/webp'
+              ? 'webp'
+              : 'png';
+      const replacement: Asset = {
+        kind: original.media.kind,
+        name: `scene-${currentIndex + 1}-regenerated.${extension}`,
+        source: blob,
+      };
+      setDraft((currentDraft: Draft) => ({
+        ...currentDraft,
+        scenes: currentDraft.scenes.map((item) =>
+          item.id === original.id &&
+          item.media === original.media &&
+          item.imagePrompt === original.imagePrompt
+            ? {...item, media: replacement}
+            : item,
+        ),
+      }));
+      return true;
+    } catch (problem) {
+      if (!(problem instanceof DOMException && problem.name === 'AbortError')) report(problem);
+      return false;
+    } finally {
+      setVisualScene(undefined);
     }
   }
 
@@ -281,6 +343,11 @@ export function Studio() {
             generateVoice={generateVoice}
             setError={setError}
             pausePreview={() => player.current?.pause()}
+            imageSelection={paidSelection}
+            setImageSelection={setPaidSelection}
+            regenerateVisual={regenerateVisual}
+            visualBusy={busy}
+            visualLoading={visualScene === scene.id}
           />
         </div>
       </main>

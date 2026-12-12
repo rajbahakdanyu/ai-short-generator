@@ -1,9 +1,22 @@
-import {ActionIcon, Button, Menu, NumberInput, Select, Textarea, TextInput} from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Checkbox,
+  Menu,
+  Modal,
+  NumberInput,
+  PasswordInput,
+  Select,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import {ArrowDown, ArrowUp, AudioLines, Check, Film, Mic, MoreHorizontal, Trash2, Upload} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {type Dispatch, lazy, type SetStateAction, Suspense, useRef, useState} from 'react';
 import {errorMessage} from '../../src/errors.ts';
 import {defaultKokoroVoice, isKokoroVoice, kokoroVoices} from '../../src/kokoro-voices.ts';
 import {FPS, maxSceneFrames} from '../../src/project.ts';
+import type {PaidSelection} from '../../src/providers/catalog.ts';
 import {audioDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
 import {newRecording} from '../scene-state.ts';
@@ -11,6 +24,9 @@ import {CaptionEditor} from './caption-editor.tsx';
 import {Thumbnail} from './preview.tsx';
 
 const voiceOptions = Object.entries(kokoroVoices).map(([value, label]) => ({value, label}));
+const ProviderFields = lazy(async () => ({
+  default: (await import('../dialogs/provider-fields.tsx')).ProviderFields,
+}));
 
 function SceneActions({
   index,
@@ -54,13 +70,32 @@ function VisualField({
   scene,
   patch,
   setError,
+  selection,
+  setSelection,
+  regenerate,
+  busy,
+  loading,
 }: {
   scene: DraftScene;
   patch: (patch: Partial<DraftScene>) => void;
   setError: (message: string) => void;
+  selection: PaidSelection;
+  setSelection: Dispatch<SetStateAction<PaidSelection>>;
+  regenerate: (
+    scene: DraftScene,
+    selection: PaidSelection,
+    videoKey: string,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
+  busy: boolean;
+  loading: boolean;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [dialog, setDialog] = useState(false);
+  const [videoKey, setVideoKey] = useState('');
+  const [consent, setConsent] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const request = useRef<AbortController | undefined>(undefined);
   function choose(file?: File) {
     if (!file) return;
     const video = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
@@ -79,9 +114,20 @@ function VisualField({
           <Film size={15} /> Visual
         </span>
         {scene.media && (
-          <Button size="compact-xs" variant="subtle" color="gray" onClick={() => picker.current?.click()}>
-            Replace
-          </Button>
+          <div>
+            <Button size="compact-xs" variant="subtle" color="gray" onClick={() => picker.current?.click()}>
+              Replace
+            </Button>{' '}
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              color="gray"
+              disabled={busy || !scene.imagePrompt?.trim()}
+              onClick={() => setDialog(true)}
+            >
+              Regenerate
+            </Button>
+          </div>
         )}
       </div>
       <button
@@ -124,6 +170,63 @@ function VisualField({
           event.target.value = '';
         }}
       />
+      <Modal
+        opened={dialog}
+        onClose={() => {
+          request.current?.abort();
+          setDialog(false);
+        }}
+        title={`Regenerate scene ${scene.media?.kind ?? 'visual'}`}
+      >
+        {scene.media && (
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!scene.imagePrompt?.trim() || !consent || busy) return;
+              request.current = new AbortController();
+              try {
+                if (await regenerate(scene, selection, videoKey, request.current.signal)) setDialog(false);
+              } finally {
+                request.current = undefined;
+              }
+            }}
+          >
+            {scene.media.kind === 'image' && (
+              <Suspense fallback={<span>Loading provider settings…</span>}>
+                <ProviderFields visible={['image']} selection={selection} setSelection={setSelection} />
+              </Suspense>
+            )}
+            {scene.media.kind === 'video' && (
+              <PasswordInput
+                mt="md"
+                label="fal API key"
+                placeholder="Use FAL_KEY from the local environment"
+                value={videoKey}
+                onChange={(event) => setVideoKey(event.currentTarget.value)}
+              />
+            )}
+            <Alert mt="md" color="yellow" title="This may incur a charge">
+              The current visual prompt will be sent to the selected provider. One image or clip will be
+              generated; provider billing applies. The existing visual stays in the scene unless replacement
+              generation succeeds. Canceling may not prevent billing after the provider accepts the request.
+            </Alert>
+            <Checkbox
+              mt="md"
+              label="I approve this provider request and any resulting charge."
+              checked={consent}
+              onChange={(event) => setConsent(event.currentTarget.checked)}
+            />
+            <Button
+              mt="md"
+              type="submit"
+              loading={loading}
+              disabled={!consent || !scene.imagePrompt?.trim() || busy}
+            >
+              Generate replacement
+            </Button>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -140,6 +243,11 @@ export function SceneInspector({
   generateVoice,
   setError,
   pausePreview,
+  imageSelection,
+  setImageSelection,
+  regenerateVisual,
+  visualBusy,
+  visualLoading,
 }: {
   scene: DraftScene;
   index: number;
@@ -152,6 +260,16 @@ export function SceneInspector({
   generateVoice: () => Promise<void>;
   setError: (message: string) => void;
   pausePreview: () => void;
+  imageSelection: PaidSelection;
+  setImageSelection: Dispatch<SetStateAction<PaidSelection>>;
+  regenerateVisual: (
+    scene: DraftScene,
+    selection: PaidSelection,
+    videoKey: string,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
+  visualBusy: boolean;
+  visualLoading: boolean;
 }) {
   const narrationPicker = useRef<HTMLInputElement>(null);
   const patch = (update: Partial<DraftScene>) => patchScene(scene.id, update);
@@ -186,7 +304,16 @@ export function SceneInspector({
           maxLength={85}
           onChange={(event) => patch({name: event.currentTarget.value})}
         />
-        <VisualField scene={scene} patch={patch} setError={setError} />
+        <VisualField
+          scene={scene}
+          patch={patch}
+          setError={setError}
+          selection={imageSelection}
+          setSelection={setImageSelection}
+          regenerate={regenerateVisual}
+          busy={visualBusy}
+          loading={visualLoading}
+        />
         <Textarea
           label="Visual prompt"
           value={scene.imagePrompt ?? ''}

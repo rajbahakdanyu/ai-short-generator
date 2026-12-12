@@ -155,6 +155,15 @@ function imageConfig(selection?: PaidSelection['image']) {
   };
 }
 
+export function paidImageProvider(selection?: PaidSelection['image']) {
+  try {
+    loadEnvFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  return imageConfig(selection);
+}
+
 export function paidProviders(
   planOnly: boolean,
   selection?: PaidSelection,

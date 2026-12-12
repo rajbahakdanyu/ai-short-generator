@@ -13,7 +13,9 @@ import {toWav} from '../src/media.ts';
 import {mixAudio} from '../src/mix-audio.ts';
 import {narrationText, projectSchema} from '../src/project.ts';
 import {applyPronunciations} from '../src/pronunciation.ts';
-import {paidProviders, setting} from '../src/providers/config.ts';
+import {paidImageProvider, paidProviders, setting} from '../src/providers/config.ts';
+import {generateImage} from '../src/providers/image.ts';
+import {generateClip} from '../src/providers/video.ts';
 import {generateNarration} from '../src/storyboard.ts';
 import {subtitleText} from '../src/subtitles.ts';
 import {isLocalRequest, json, mediaType, readJson, serveMedia} from './http.ts';
@@ -47,6 +49,7 @@ import {
   localMode,
   localPrepareRequest,
   paidRequest,
+  sceneVisualRequest,
   voiceRequest,
 } from './requests.ts';
 import {parseUpload, uploadPart} from './uploads.ts';
@@ -202,6 +205,44 @@ async function previewVoice(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) {
+  const {kind, prompt, selection, videoKey} = sceneVisualRequest.parse(await readJson(req));
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  res.once('close', cancel);
+  const directory = await mkdtemp(join(tmpdir(), 'short-studio-visual-'));
+  try {
+    if (kind === 'image') {
+      const config = paidImageProvider(selection);
+      const image = await generateImage({...config, signal: controller.signal}, prompt);
+      controller.signal.throwIfAborted();
+      const contentType = image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        ? 'image/png'
+        : image.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
+          ? 'image/jpeg'
+          : image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP'
+            ? 'image/webp'
+            : 'application/octet-stream';
+      if (contentType === 'application/octet-stream')
+        throw new Error('The image provider returned an unsupported image format.');
+      res.writeHead(200, {'Content-Type': contentType, 'Cache-Control': 'no-store'});
+      res.end(image);
+      return;
+    }
+    const key = videoKey ?? setting('FAL_KEY');
+    if (!key) throw new Error('Enter a fal API key to regenerate this clip.');
+    const clip = await generateClip(key, prompt, join(directory, 'request'), {
+      signal: controller.signal,
+    });
+    controller.signal.throwIfAborted();
+    res.writeHead(200, {'Content-Type': 'video/mp4', 'Cache-Control': 'no-store'});
+    res.end(clip);
+  } finally {
+    res.off('close', cancel);
+    await rm(directory, {recursive: true, force: true});
+  }
+}
+
 async function previewAudioMix(req: IncomingMessage, res: ServerResponse) {
   const form = await parseUpload(req);
   const controller = new AbortController();
@@ -319,6 +360,7 @@ export function studioApi(): Plugin {
     if (id && resource === 'resume') return launch(res, () => resumeJob(req, id));
     if (path === '/api/studio/voice') return preview(req, res, previewVoice);
     if (path === '/api/studio/audio-mix') return preview(req, res, previewAudioMix);
+    if (path === '/api/studio/scene-visual') return preview(req, res, regenerateSceneVisual);
     if (path === '/api/studio/local') return launch(res, () => startLocal(req));
     if (path === '/api/studio/paid') return launch(res, () => startPaid(req));
     if (path === '/api/studio/export') return launch(res, () => startExport(req));

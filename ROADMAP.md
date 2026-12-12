@@ -200,6 +200,12 @@ continue to invalidate only affected spoken inputs. Rules are documented in the
 README. No new regeneration controls, scene history, or artifact cache were
 introduced; those remain separate work.
 
+**In progress: #16, per-scene visual regeneration.** Single-scene image or clip
+generation uses the reviewed prompt and selected provider, requires explicit
+charge approval, shares Studio's generation lock, and applies the new asset only
+after a successful response. Failed generation leaves the existing visual
+untouched.
+
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #26  | Dependency-aware regeneration | Narration, voice, timing, visual, and style changes have documented invalidation rules; unrelated valid assets are reused.                         |

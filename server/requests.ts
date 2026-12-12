@@ -95,6 +95,24 @@ export const voiceRequest = z.object({
   pronunciations: pronunciationsSchema.optional(),
 });
 
+export const sceneVisualRequest = z.object({
+  consent: z.literal(true),
+  kind: z.enum(['image', 'video']),
+  prompt: z.string().trim().min(1).max(4000),
+  selection: z
+    .object({
+      provider: z.string().trim().min(1).max(50).optional(),
+      model: z.string().trim().min(1).max(300).optional(),
+      apiKey: z.string().trim().min(1).max(1500).optional(),
+      baseUrl: z.string().trim().min(1).max(1000).optional(),
+      size: z.string().trim().min(1).max(50).optional(),
+      aspectRatio: z.string().trim().min(1).max(30).optional(),
+      options: z.string().trim().min(1).max(5000).optional(),
+    })
+    .optional(),
+  videoKey: z.string().trim().min(1).max(1500).optional(),
+});
+
 export const audioMixRequest = z
   .object({
     audioMix: audioMixSchema.extend({enabled: z.literal(true)}),

@@ -109,6 +109,8 @@ Timing edits use the existing saved caption cues, so they survive reload, editab
 
 Changing narration or the selected local voice marks an existing recording outdated without deleting it. The outdated recording and its old caption timings remain available for undo, but are excluded from preview and export. Replacing the recording resets its old timing. Pronunciation edits invalidate only scenes whose spoken text changes and do not rewrite their displayed narration. Visual prompts and media are independent: editing a prompt leaves the current visual in place, and replacing a visual does not invalidate narration or captions. Caption edits, scene timing, caption appearance, and audio-mix settings do not invalidate source recordings.
 
+Use **Regenerate** beside a scene visual to replace only that scene's image or clip using its reviewed visual prompt. Choose/configure the image provider in the dialog; clip generation uses fal and needs `FAL_KEY` or a key entered for that request. Each request requires explicit charge consent. Cancellation after provider submission may still incur a charge. A generated replacement is applied only after a successful response; on failure the previous media remains untouched.
+
 ### Audio mixing
 
 Mixing is opt-in. Projects without an enabled `audioMix` setting keep their existing playback and export behavior. Narration volume supports 0-200% (100% is unchanged; 0% mutes narration). The existing soundtrack volume control sets the music's base level.

@@ -28,10 +28,10 @@ export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await api(path, init)).json();
 }
 
-export function post(path: string, body?: unknown) {
+export function post(path: string, body?: unknown, signal?: AbortSignal) {
   if (body === undefined || body instanceof FormData)
-    return api(path, {method: 'POST', headers: mutationHeaders, body});
-  return api(path, {method: 'POST', headers: jsonHeaders, body: JSON.stringify(body)});
+    return api(path, {method: 'POST', headers: mutationHeaders, body, signal});
+  return api(path, {method: 'POST', headers: jsonHeaders, body: JSON.stringify(body), signal});
 }
 
 export async function startJob(path: string, body?: unknown) {
