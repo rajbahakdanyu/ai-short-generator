@@ -83,13 +83,50 @@ export function ExportDialog({
         )}
         {job?.usage && (
           <div>
-            Provider requests attempted: {job.usage.script} script · {job.usage.visual} visual ·{' '}
-            {job.usage.voice} voice.
+            <p>
+              Requests attempted: {job.usage.script} script · {job.usage.visual} visual · {job.usage.voice}{' '}
+              voice. Attempts are not confirmation that a provider accepted or billed a request.
+            </p>
+            <p>Provider-reported token usage:</p>
+            {job.providerReportedUsage?.length ? (
+              <ul>
+                {job.providerReportedUsage.map((entry) => {
+                  const metrics = [
+                    entry.inputTokens === undefined
+                      ? undefined
+                      : `input ${entry.inputTokens.toLocaleString()}`,
+                    entry.outputTokens === undefined
+                      ? undefined
+                      : `output ${entry.outputTokens.toLocaleString()}`,
+                    entry.totalTokens === undefined
+                      ? undefined
+                      : `total ${entry.totalTokens.toLocaleString()}`,
+                  ].filter((value): value is string => value !== undefined);
+                  return (
+                    <li key={`${entry.stage}-${entry.provider}-${entry.model}`}>
+                      {entry.stage} · {entry.provider} / {entry.model} · {entry.responses} response
+                      {entry.responses === 1 ? '' : 's'} reported ·{' '}
+                      {metrics.length ? `${metrics.join(' tokens · ')} tokens` : 'token counts unavailable'}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p>Providers have not reported token usage for this job.</p>
+            )}
             {job.estimatedSpend !== undefined && (
               <p>
-                Estimated spend ${job.estimatedSpend.toFixed(2)} USD of ${job.spendingLimit?.toFixed(2)} USD.
+                Estimated charges: ${job.estimatedSpend.toFixed(2)} USD of ${job.spendingLimit?.toFixed(2)}{' '}
+                USD, based on your entered rates
+                {job.estimatedRates &&
+                  ` (script $${job.estimatedRates.script.toFixed(4)}, visual $${job.estimatedRates.visual.toFixed(4)}, voice $${job.estimatedRates.voice.toFixed(4)} per request)`}
+                . This is not provider billing.
               </p>
             )}
+            {job.estimatedSpend === undefined && (
+              <p>No charge estimate is available; per-request rates were not provided.</p>
+            )}
+            <p>Confirmed provider billing: unavailable in Studio.</p>
           </div>
         )}
         {pollError && <Alert color="yellow">{pollError}</Alert>}

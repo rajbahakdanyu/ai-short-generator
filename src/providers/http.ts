@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {maxProviderBytes} from './asset-download.ts';
 import type {RemoteConfig} from './config.ts';
+import {providerTokenUsage} from './usage.ts';
 
 function auth(config: RemoteConfig): Record<string, string> {
   switch (config.provider) {
@@ -81,6 +82,17 @@ export async function readProviderJson(response: Response, limit = maxProviderBy
   return JSON.parse((await readProviderBytes(response, limit)).toString('utf8'));
 }
 
+export async function readProviderJsonAndReportUsage(
+  config: RemoteConfig,
+  response: Response,
+  limit = maxProviderBytes,
+) {
+  const result = await readProviderJson(response, limit);
+  const usage = providerTokenUsage(result);
+  if (usage) await config.onUsage?.(usage);
+  return result;
+}
+
 const geminiPart = z.object({
   text: z.string().optional(),
   thought: z.boolean().optional(),
@@ -93,5 +105,7 @@ export async function geminiParts(config: RemoteConfig, body: object) {
   const schema = z.object({
     candidates: z.array(z.object({content: z.object({parts: z.array(geminiPart)}).optional()})).optional(),
   });
-  return schema.parse(await readProviderJson(response)).candidates?.[0]?.content?.parts ?? [];
+  return (
+    schema.parse(await readProviderJsonAndReportUsage(config, response)).candidates?.[0]?.content?.parts ?? []
+  );
 }

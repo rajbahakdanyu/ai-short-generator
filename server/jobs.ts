@@ -5,12 +5,19 @@ import {ifMissing, readOptional, writeJson} from '../src/checkpoint.ts';
 import type {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
 import {type PaidStage, paidBoardSchema} from '../src/paid.ts';
+import type {ProviderTokenUsage} from '../src/providers/usage.ts';
 
 export const jobDirectory = (id: string) => resolve('output', `studio-${id}`);
 export const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
 export type Usage = Record<PaidStage, number>;
 export type Estimate = Record<PaidStage | 'limit', number>;
+export type ProviderReportedUsage = {
+  stage: PaidStage;
+  provider: string;
+  model: string;
+  responses: number;
+} & ProviderTokenUsage;
 
 export function estimatedSpend(usage: Usage, estimate: Estimate) {
   return usage.script * estimate.script + usage.visual * estimate.visual + usage.voice * estimate.voice;
@@ -25,6 +32,7 @@ export type Job = {
   detail?: string;
   startedAt: number;
   usage?: Usage;
+  providerReportedUsage?: ProviderReportedUsage[];
   estimate?: Estimate;
   paid?: {mode: 'plan' | 'prepare' | 'export'; video: boolean; fingerprint: string};
   local?: {
@@ -96,8 +104,13 @@ export function jobStatus(job: Job) {
     detail: job.detail,
     startedAt: job.startedAt,
     usage: job.usage,
+    providerReportedUsage: job.providerReportedUsage,
     spendingLimit: job.estimate?.limit,
     estimatedSpend: job.usage && job.estimate ? estimatedSpend(job.usage, job.estimate) : undefined,
+    estimatedRates: job.estimate
+      ? {script: job.estimate.script, visual: job.estimate.visual, voice: job.estimate.voice}
+      : undefined,
+    confirmedSpend: null,
     resumable: isResumable(job),
     resumeNeedsProviders: !!job.paid,
     forceRegenerate: job.local?.forceRegenerate ?? false,

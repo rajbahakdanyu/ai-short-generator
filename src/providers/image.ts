@@ -3,7 +3,7 @@ import {z} from 'zod';
 import {downloadAsset} from './asset-download.ts';
 import {supportsImageReference} from './catalog.ts';
 import type {RemoteConfig} from './config.ts';
-import {geminiParts, readProviderJson, request} from './http.ts';
+import {geminiParts, readProviderJson, readProviderJsonAndReportUsage, request} from './http.ts';
 
 const imageReply = z.object({
   data: z.array(z.object({url: z.string().optional(), b64_json: z.string().optional()})),
@@ -55,7 +55,8 @@ export async function generateImage(
         parameters: {sampleCount: 1, aspectRatio: aspect, ...options},
       });
       const schema = z.object({predictions: z.array(z.object({bytesBase64Encoded: z.string()}))});
-      const image = schema.parse(await readProviderJson(response)).predictions[0]?.bytesBase64Encoded;
+      const image = schema.parse(await readProviderJsonAndReportUsage(config, response)).predictions[0]
+        ?.bytesBase64Encoded;
       if (!image) throw new Error('Imagen returned no image.');
       return Buffer.from(image, 'base64');
     }
@@ -85,7 +86,7 @@ export async function generateImage(
     const shape = model.startsWith('xai/') ? {aspect_ratio: aspect} : {};
     const response = await request(config, `/${path}`, {...shape, ...options, prompt});
     const schema = z.object({images: z.array(z.object({url: z.string()}))});
-    const url = schema.parse(await readProviderJson(response)).images[0]?.url;
+    const url = schema.parse(await readProviderJsonAndReportUsage(config, response)).images[0]?.url;
     if (!url) throw new Error('fal returned no image.');
     return downloadAsset(url, config.signal);
   }
@@ -105,7 +106,7 @@ export async function generateImage(
     model,
     prompt,
   });
-  const result = imageReply.parse(await readProviderJson(response)).data[0];
+  const result = imageReply.parse(await readProviderJsonAndReportUsage(config, response)).data[0];
   if (result?.b64_json) return Buffer.from(result.b64_json, 'base64');
   if (result?.url) return downloadAsset(result.url, config.signal);
   throw new Error(`${provider} returned no image.`);

@@ -16,6 +16,7 @@ import {applyPronunciations, pronunciationsSchema} from './pronunciation.ts';
 import type {PaidProviders, RemoteConfig} from './providers/config.ts';
 import {generateImage} from './providers/image.ts';
 import {generateScript} from './providers/script.ts';
+import type {ProviderTokenUsage} from './providers/usage.ts';
 import {generateClip} from './providers/video.ts';
 import {generateVoice} from './providers/voice.ts';
 import {type StoryTemplate, storyTemplateInstruction} from './story-templates.ts';
@@ -37,6 +38,12 @@ export type PaidStage = 'script' | 'visual' | 'voice';
 
 type GenerationOptions = {
   beforeRequest?: (stage: PaidStage) => Promise<void>;
+  onProviderUsage?: (
+    stage: PaidStage,
+    provider: string,
+    model: string,
+    usage: ProviderTokenUsage,
+  ) => Promise<void>;
   report?: (detail: string, progress: number) => Promise<void>;
   videoKey?: string;
   signal?: AbortSignal;
@@ -101,6 +108,7 @@ export async function buildPaidShort(
     signal,
     approvedBoard,
     beforeRequest,
+    onProviderUsage,
     storyTemplate = 'question',
     storyBeats,
     artDirection,
@@ -108,6 +116,10 @@ export async function buildPaidShort(
     targetDurationSeconds = 45,
   }: GenerationOptions = {},
 ): Promise<Project | string> {
+  const withUsage = <T extends RemoteConfig>(stage: PaidStage, config: T): T => ({
+    ...config,
+    onUsage: (usage) => onProviderUsage?.(stage, config.provider, config.model, usage),
+  });
   if (voice?.provider === 'kokoro') await kokoroRuntime();
   const storyboardFile = join(directory, 'storyboard.json');
   const saved = await readOptional(storyboardFile);
@@ -120,7 +132,7 @@ export async function buildPaidShort(
       if (!script) throw new Error('Select a script provider to create the storyboard.');
       await beforeRequest?.('script');
       board = await generateBoard(
-        {...script, signal},
+        {...withUsage('script', script), signal},
         topic,
         storyTemplate,
         targetDurationSeconds,
@@ -188,7 +200,7 @@ export async function buildPaidShort(
               report: (status) => update(index, status),
               beforeSubmit: () => beforeRequest?.('visual'),
             })
-          : image && (await generateImage({...image, signal}, prompt));
+          : image && (await generateImage({...withUsage('visual', image), signal}, prompt));
         if (!bytes) throw new Error('Select an image provider.');
         await writeAtomic(visual, bytes);
       }
@@ -206,7 +218,10 @@ export async function buildPaidShort(
       } else if (voice) {
         if (!(await readOptional(speech))) {
           await beforeRequest?.('voice');
-          await writeAtomic(speech, await generateVoice({...voice, signal}, speechTexts[index]));
+          await writeAtomic(
+            speech,
+            await generateVoice({...withUsage('voice', voice), signal}, speechTexts[index]),
+          );
         }
         await normalizeSpeech(speech, voicePath, signal);
       }

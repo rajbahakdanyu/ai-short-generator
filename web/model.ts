@@ -76,8 +76,19 @@ export type Job = {
   resumeNeedsProviders?: boolean;
   forceRegenerate?: boolean;
   usage?: {script: number; visual: number; voice: number};
+  providerReportedUsage?: {
+    stage: 'script' | 'visual' | 'voice';
+    provider: string;
+    model: string;
+    responses: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+  }[];
   spendingLimit?: number;
   estimatedSpend?: number;
+  estimatedRates?: {script: number; visual: number; voice: number};
+  confirmedSpend?: null;
 };
 export type JobSummary = {id: string; startedAt: number; phase: string; bytes: number};
 export type StudioDialog =

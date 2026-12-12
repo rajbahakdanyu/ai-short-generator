@@ -7,13 +7,14 @@ import {localSettings} from '../src/local-settings.ts';
 import type {LocalStoryboard} from '../src/local-storyboard.ts';
 import {planLocalTopic, prepareLocalStoryboard} from '../src/local-topic.ts';
 import {normalizeLogo, run, toWav} from '../src/media.ts';
-import {buildPaidShort, type paidBoardSchema} from '../src/paid.ts';
+import {buildPaidShort, type PaidStage, type paidBoardSchema} from '../src/paid.ts';
 import {projectSchema} from '../src/project.ts';
 import type {PaidProviders} from '../src/providers/config.ts';
+import type {ProviderTokenUsage} from '../src/providers/usage.ts';
 import {renderShort} from '../src/render.ts';
 import type {StoryTemplate} from '../src/story-templates.ts';
 import {buildStoryboard, readStoryboard} from '../src/storyboard.ts';
-import {estimatedSpend, type Job, jobDirectory, saveJob} from './jobs.ts';
+import {estimatedSpend, type Job, jobDirectory, type ProviderReportedUsage, saveJob} from './jobs.ts';
 import {exportRequest} from './requests.ts';
 import {type Upload, uploadPart} from './uploads.ts';
 
@@ -127,6 +128,62 @@ export async function queuePaid(
     await run('ffmpeg', ['-version']);
   }
   const {signal, videoKey} = options;
+  let ledgerWrites: Promise<void> = Promise.resolve();
+  function updateLedger(update: () => Promise<void>) {
+    const next = ledgerWrites.then(update);
+    ledgerWrites = next.catch(() => {});
+    return next;
+  }
+  async function recordAttempt(stage: PaidStage) {
+    await updateLedger(async () => {
+      signal.throwIfAborted();
+      const attempts = {...(job.usage ?? {script: 0, visual: 0, voice: 0})};
+      attempts[stage]++;
+      if (job.estimate && estimatedSpend(attempts, job.estimate) > job.estimate.limit + 1e-8)
+        throw new Error(
+          'Estimated spending limit reached. Raise the limit to submit additional provider requests.',
+        );
+      job.usage = attempts;
+      await saveJob(id, job);
+      signal.throwIfAborted();
+    });
+  }
+  async function recordProviderUsage(
+    stage: PaidStage,
+    provider: string,
+    model: string,
+    usage: ProviderTokenUsage,
+  ) {
+    await updateLedger(async () => {
+      const reports = job.providerReportedUsage ?? [];
+      const previous = reports.find(
+        (entry) => entry.stage === stage && entry.provider === provider && entry.model === model,
+      );
+      const sum = (key: keyof ProviderTokenUsage) => {
+        const oldValue = previous?.[key];
+        const newValue = usage[key];
+        return oldValue === undefined && newValue === undefined
+          ? undefined
+          : (oldValue ?? 0) + (newValue ?? 0);
+      };
+      const report: ProviderReportedUsage = {
+        stage,
+        provider,
+        model,
+        responses: (previous?.responses ?? 0) + 1,
+        inputTokens: sum('inputTokens'),
+        outputTokens: sum('outputTokens'),
+        totalTokens: sum('totalTokens'),
+      };
+      job.providerReportedUsage = [
+        ...reports.filter(
+          (entry) => entry.stage !== stage || entry.provider !== provider || entry.model !== model,
+        ),
+        report,
+      ];
+      await saveJob(id, job);
+    });
+  }
   const soundtrack = join(directory, 'soundtrack.source');
   const soundtrackExists = await stat(soundtrack).then(
     () => true,
@@ -144,24 +201,14 @@ export async function queuePaid(
   const result = await buildPaidShort(providers, input.topic ?? '', directory, {
     signal,
     videoKey,
+    beforeRequest: recordAttempt,
+    onProviderUsage: recordProviderUsage,
     storyTemplate: input.storyTemplate,
     storyBeats: input.storyBeats,
     artDirection: input.artDirection,
     sourceMaterial: input.sourceMaterial,
     targetDurationSeconds: input.targetDurationSeconds,
     approvedBoard: input.board,
-    async beforeRequest(stage) {
-      signal.throwIfAborted();
-      const usage = {...(job.usage ?? {script: 0, visual: 0, voice: 0})};
-      usage[stage]++;
-      if (job.estimate && estimatedSpend(usage, job.estimate) > job.estimate.limit + 1e-8)
-        throw new Error(
-          'Estimated spending limit reached. Raise the limit to submit additional provider requests.',
-        );
-      job.usage = usage;
-      await saveJob(id, job);
-      signal.throwIfAborted();
-    },
     async report(detail, progress) {
       job.detail = detail;
       job.progress = Math.max(job.progress, progress);

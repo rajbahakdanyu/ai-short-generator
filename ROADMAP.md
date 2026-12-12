@@ -425,6 +425,13 @@ operations, reuse behavior, and user-entered cost assumptions. Local generation
 discloses its local model work, cache behavior, direct-render requirements, and
 unestimated compute/storage costs before starting.
 
+**Completed: #37, cost ledger.** Paid jobs persist request attempts separately
+from normalized provider-reported token counts, when the response exposes them,
+and from user-entered per-request rates and the resulting estimate. Parallel
+attempt/report updates are serialized to prevent lost counts. Confirmed billing
+is explicitly unavailable; no token total or estimate is presented as an
+invoice. The ledger contains no prompts, credentials, or raw provider payloads.
+
 | Idea | Work                           | Completion criteria                                                                                                                   |
 | ---- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                        |

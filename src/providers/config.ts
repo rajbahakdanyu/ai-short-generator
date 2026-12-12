@@ -2,6 +2,7 @@ import {loadEnvFile} from 'node:process';
 import {z} from 'zod';
 import {defaultKokoroVoice, parseKokoroVoice} from '../kokoro-voices.ts';
 import {imageProviders, type PaidSelection, scriptProviders, voiceProviders} from './catalog.ts';
+import type {ProviderTokenUsage} from './usage.ts';
 
 export const setting = (name: string) => process.env[name]?.trim() || undefined;
 
@@ -192,4 +193,5 @@ export type RemoteConfig = {
   model: string;
   officialOpenAi: boolean;
   signal?: AbortSignal;
+  onUsage?: (usage: ProviderTokenUsage) => void | Promise<void>;
 };

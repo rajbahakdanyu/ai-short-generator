@@ -51,7 +51,12 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
     res.setHeader('Content-Type', 'application/json');
     if (req.url === '/chat/completions') {
       scriptPrompt = body.messages[0].content;
-      return res.end(JSON.stringify({choices: [{message: {content: JSON.stringify(board)}}]}));
+      return res.end(
+        JSON.stringify({
+          choices: [{message: {content: JSON.stringify(board)}}],
+          usage: {prompt_tokens: 1024, completion_tokens: 96, total_tokens: 1120},
+        }),
+      );
     }
     if (req.url === '/images/generations') {
       const prompt = String(body.prompt);
@@ -121,10 +126,26 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         storyBeats: 'State the claim. Compare with evidence. Share the correction.',
         artDirection: 'Soft watercolor, muted blue palette, delicate ink outlines.',
         targetDurationSeconds: 60,
+        estimate: {script: 0.01, visual: 0, voice: 0, limit: 1},
         selection,
       }),
     });
-    assert.equal((await waitFor(plan.id, 'Complete')).hasCaptions, false);
+    const plannedJob = await waitFor(plan.id, 'Complete');
+    assert.equal(plannedJob.hasCaptions, false);
+    assert.equal(plannedJob.confirmedSpend, null);
+    assert.equal(plannedJob.estimatedSpend, 0.01);
+    assert.deepEqual(plannedJob.estimatedRates, {script: 0.01, visual: 0, voice: 0});
+    assert.deepEqual(plannedJob.providerReportedUsage, [
+      {
+        stage: 'script',
+        provider: 'compatible',
+        model: 'fixture',
+        responses: 1,
+        inputTokens: 1024,
+        outputTokens: 96,
+        totalTokens: 1120,
+      },
+    ]);
     assert.match(scriptPrompt, /common misconception/);
     assert.match(scriptPrompt, /State the claim\. Compare with evidence\./);
     assert.match(scriptPrompt, /60 seconds of spoken narration/);
