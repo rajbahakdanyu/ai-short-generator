@@ -374,6 +374,14 @@ through drafts, imports, and exports. Models are prompted to cite supplied
 material and flag unsupported claims. Editing narration or source notes clears
 verification. Studio intentionally does not fetch URLs or verify facts.
 
+**Completed: #18, reference images.** Scene-level image regeneration accepts one
+PNG, JPEG, or WebP reference up to 10 MB for selected Google Gemini
+image-generation models. The UI discloses provider transfer, ownership, privacy,
+and per-request billing before explicit consent. Studio strips image metadata
+through local JPEG normalization, discards the temporary upload, and does not
+save references in projects. Other provider integrations and automatic price
+estimates are not included.
+
 | Idea | Work                        | Completion criteria                                                                                                                   |
 | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                      |
@@ -382,7 +390,7 @@ verification. Studio intentionally does not fetch URLs or verify facts.
 | #14  | Selected-text rewrites      | Rewrites affect only selected text, support comparison/undo, and do not silently overwrite subsequent edits.                          |
 | #15  | Source-to-storyboard        | Pasted sources persist with each scene's review status; edits reset it. No URL fetching.                                              |
 | #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                |
-| #18  | Reference images            | Supported providers accept user-supplied references; capability, privacy, ownership, and cost limits are visible before upload.       |
+| #18  | Reference images            | Gemini image models accept one bounded user reference; upload, privacy, rights, and billing limits are disclosed before consent.      |
 | #19  | Visual candidate comparison | Users approve the number/cost of candidates and choose one without losing previous assets; rejected candidates have a cleanup policy. |
 | #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.         |
 

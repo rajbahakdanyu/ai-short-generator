@@ -8,14 +8,32 @@ import {pipeline} from 'node:stream/promises';
 import {Busboy} from '@fastify/busboy';
 
 const maxUpload = 256 * 1024 * 1024;
+const maxFile = 64 * 1024 * 1024;
 
-export async function parseUpload(req: IncomingMessage) {
-  if (Number(req.headers['content-length']) > maxUpload) throw new Error('Upload exceeds 256 MB.');
+type UploadLimits = {
+  maxUploadBytes?: number;
+  maxFileBytes?: number;
+  maxFiles?: number;
+  maxFields?: number;
+  maxParts?: number;
+};
+
+export async function parseUpload(req: IncomingMessage, limits: UploadLimits = {}) {
+  const maxUploadBytes = limits.maxUploadBytes ?? maxUpload;
+  const maxFileBytes = limits.maxFileBytes ?? maxFile;
+  if (Number(req.headers['content-length']) > maxUploadBytes)
+    throw new Error(`Upload exceeds ${Math.floor(maxUploadBytes / 1024 / 1024)} MB.`);
   const contentType = req.headers['content-type'];
   if (!contentType) throw new Error('Upload must be sent as multipart form data.');
   const parser = new Busboy({
     headers: {...req.headers, 'content-type': contentType},
-    limits: {fieldSize: 512_000, files: 201, fields: 1, parts: 203, fileSize: 64 * 1024 * 1024},
+    limits: {
+      fieldSize: 512_000,
+      files: limits.maxFiles ?? 201,
+      fields: limits.maxFields ?? 1,
+      parts: limits.maxParts ?? 203,
+      fileSize: maxFileBytes,
+    },
   });
   const directory = await mkdtemp(join(tmpdir(), 'short-studio-upload-'));
   const cleanup = () => rm(directory, {recursive: true, force: true});
@@ -33,7 +51,7 @@ export async function parseUpload(req: IncomingMessage) {
       return;
     }
     files.set(key, path);
-    stream.on('limit', () => fail('An uploaded file exceeds 64 MB.'));
+    stream.on('limit', () => fail(`An uploaded file exceeds ${Math.floor(maxFileBytes / 1024 / 1024)} MB.`));
     writes.push(
       pipeline(stream, createWriteStream(path, {flags: 'wx'}), {signal: abort.signal}).catch((error) => {
         parser.destroy(error);
@@ -51,7 +69,8 @@ export async function parseUpload(req: IncomingMessage) {
   const meter = new Transform({
     transform(chunk, _encoding, callback) {
       bytes += chunk.length;
-      if (bytes > maxUpload) callback(new Error('Upload exceeds 256 MB.'));
+      if (bytes > maxUploadBytes)
+        callback(new Error(`Upload exceeds ${Math.floor(maxUploadBytes / 1024 / 1024)} MB.`));
       else callback(null, chunk);
     },
   });

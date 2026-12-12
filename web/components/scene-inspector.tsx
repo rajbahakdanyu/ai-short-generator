@@ -18,7 +18,7 @@ import {type Dispatch, lazy, type SetStateAction, Suspense, useEffect, useRef, u
 import {errorMessage} from '../../src/errors.ts';
 import {defaultKokoroVoice, isKokoroVoice, kokoroVoices} from '../../src/kokoro-voices.ts';
 import {type CameraMotion, FPS, maxSceneFrames} from '../../src/project.ts';
-import type {PaidSelection} from '../../src/providers/catalog.ts';
+import {type PaidSelection, supportsImageReference} from '../../src/providers/catalog.ts';
 import {post} from '../api.ts';
 import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
@@ -98,6 +98,7 @@ function VisualField({
     selection: PaidSelection,
     videoKey: string,
     signal: AbortSignal,
+    referenceImage?: File,
   ) => Promise<boolean>;
   busy: boolean;
   loading: boolean;
@@ -107,12 +108,15 @@ function VisualField({
   const [videoKey, setVideoKey] = useState('');
   const [consent, setConsent] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const referencePicker = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
+  const [referenceImage, setReferenceImage] = useState<File>();
   const [clipDuration, setClipDuration] = useState<number>();
   const patchRef = useRef(patch);
   const videoEndRef = useRef(scene.videoEnd);
   patchRef.current = patch;
   videoEndRef.current = scene.videoEnd;
+  const referenceSupported = supportsImageReference(selection.image?.provider, selection.image?.model);
 
   useEffect(() => {
     setClipDuration(undefined);
@@ -144,6 +148,27 @@ function VisualField({
     patch(newVisual({name: file.name, kind: video ? 'video' : 'image', source: file}));
   }
 
+  function chooseReference(file?: File) {
+    if (!file) return;
+    const supportedType = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
+    const supportedExtension = /\.(png|jpe?g|webp)$/i.test(file.name);
+    if (file.size > 10 * 1024 * 1024) {
+      setReferenceImage(undefined);
+      setConsent(false);
+      setError('Reference images must be 10 MB or smaller.');
+      return;
+    }
+    if (file.type ? !supportedType : !supportedExtension) {
+      setReferenceImage(undefined);
+      setConsent(false);
+      setError('Choose a PNG, JPEG, or WebP reference image.');
+      return;
+    }
+    setReferenceImage(file);
+    setConsent(false);
+    setError('');
+  }
+
   return (
     <div className="field-block">
       <div className="field-title">
@@ -160,7 +185,11 @@ function VisualField({
               variant="subtle"
               color="gray"
               disabled={busy || !scene.imagePrompt?.trim()}
-              onClick={() => setDialog(true)}
+              onClick={() => {
+                setConsent(false);
+                setReferenceImage(undefined);
+                setDialog(true);
+              }}
             >
               Regenerate
             </Button>
@@ -453,6 +482,8 @@ function VisualField({
         onClose={() => {
           request.current?.abort();
           setDialog(false);
+          setConsent(false);
+          setReferenceImage(undefined);
         }}
         title={`Regenerate scene ${scene.media?.kind ?? 'visual'}`}
       >
@@ -460,10 +491,15 @@ function VisualField({
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              if (!scene.imagePrompt?.trim() || !consent || busy) return;
+              if (!scene.imagePrompt?.trim() || !consent || busy || (referenceImage && !referenceSupported))
+                return;
               request.current = new AbortController();
               try {
-                if (await regenerate(scene, selection, videoKey, request.current.signal)) setDialog(false);
+                if (await regenerate(scene, selection, videoKey, request.current.signal, referenceImage)) {
+                  setDialog(false);
+                  setConsent(false);
+                  setReferenceImage(undefined);
+                }
               } finally {
                 request.current = undefined;
               }
@@ -471,8 +507,68 @@ function VisualField({
           >
             {scene.media.kind === 'image' && (
               <Suspense fallback={<span>Loading provider settings…</span>}>
-                <ProviderFields visible={['image']} selection={selection} setSelection={setSelection} />
+                <ProviderFields
+                  visible={['image']}
+                  selection={selection}
+                  setSelection={(update) => {
+                    setConsent(false);
+                    setSelection(update);
+                  }}
+                />
               </Suspense>
+            )}
+            {scene.media.kind === 'image' && (
+              <div className="field-block">
+                <p>
+                  Reference images are supported only with a selected Google Gemini image-generation model.
+                  Choose Google and a Gemini model whose name includes “image”; one image up to 10 MB is
+                  accepted per request.
+                </p>
+                <Alert color="blue" title="Reference image handling">
+                  The image is sent to the configured provider only after you approve generation. Studio
+                  re-encodes it locally to JPEG, removing image metadata, keeps no project copy, and deletes
+                  its temporary upload after the request. Only use images you own or have permission to use;
+                  the provider’s privacy and retention terms apply. PNG, JPEG, and WebP are supported.
+                </Alert>
+                <Button
+                  type="button"
+                  variant="default"
+                  disabled={!referenceSupported || busy}
+                  onClick={() => referencePicker.current?.click()}
+                >
+                  {referenceImage ? 'Replace reference image' : 'Choose reference image'}
+                </Button>
+                <input
+                  type="file"
+                  hidden
+                  ref={referencePicker}
+                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  aria-label="Reference image"
+                  disabled={!referenceSupported || busy}
+                  onChange={(event) => {
+                    chooseReference(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = '';
+                  }}
+                />
+                {referenceImage && (
+                  <Group gap="xs">
+                    <span>
+                      {referenceImage.name} · {(referenceImage.size / 1024 / 1024).toFixed(1)} MB
+                    </span>
+                    <Button
+                      type="button"
+                      size="compact-xs"
+                      variant="subtle"
+                      onClick={() => {
+                        setReferenceImage(undefined);
+                        setConsent(false);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </Group>
+                )}
+              </div>
             )}
             {scene.media.kind === 'video' && (
               <PasswordInput
@@ -484,9 +580,16 @@ function VisualField({
               />
             )}
             <Alert mt="md" color="yellow" title="This may incur a charge">
-              The current visual prompt will be sent to the selected provider. One image or clip will be
-              generated; provider billing applies. The existing visual stays in the scene unless replacement
-              generation succeeds. Canceling may not prevent billing after the provider accepts the request.
+              {referenceImage
+                ? 'The prompt and reference image will be sent to the configured Google Gemini endpoint after you approve.'
+                : 'The current visual prompt will be sent to the selected provider.'}{' '}
+              {referenceImage
+                ? 'One image is generated per request.'
+                : 'One image or clip is generated per request.'}{' '}
+              Provider billing applies. Studio does not estimate provider-specific image prices; check the
+              selected provider’s rates before approving. The existing visual stays in the scene unless
+              replacement generation succeeds. Canceling may not prevent billing after the provider accepts
+              the request.
             </Alert>
             <Checkbox
               mt="md"

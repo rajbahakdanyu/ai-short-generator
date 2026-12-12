@@ -39,6 +39,11 @@ export const voiceProviders = [
   'elevenlabs',
 ] as const;
 
+export function supportsImageReference(provider?: string, model?: string) {
+  const modelId = model?.replace(/^models\//, '');
+  return provider === 'google' && Boolean(modelId && /^gemini-[a-z0-9.-]*image[a-z0-9.-]*$/i.test(modelId));
+}
+
 type StageSelection = {provider?: string; model?: string; apiKey?: string; baseUrl?: string};
 
 export type PaidSelection = {

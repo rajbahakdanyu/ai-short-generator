@@ -63,7 +63,12 @@ export async function toWav(input: string, output: string, limit = 600, signal?:
   );
 }
 
-export async function toJpeg(input: string, output: string, signal?: AbortSignal) {
+async function writeJpeg(
+  input: string,
+  output: string,
+  signal: AbortSignal | undefined,
+  stripMetadata: boolean,
+) {
   await probe(input, 'image', undefined, signal);
   await run(
     'ffmpeg',
@@ -79,6 +84,7 @@ export async function toJpeg(input: string, output: string, signal?: AbortSignal
       '1',
       '-update',
       '1',
+      ...(stripMetadata ? ['-map_metadata', '-1'] : []),
       '-q:v',
       '2',
       output,
@@ -86,6 +92,12 @@ export async function toJpeg(input: string, output: string, signal?: AbortSignal
     signal,
   );
 }
+
+export const toJpeg = (input: string, output: string, signal?: AbortSignal) =>
+  writeJpeg(input, output, signal, false);
+
+export const normalizeReferenceImage = (input: string, output: string, signal?: AbortSignal) =>
+  writeJpeg(input, output, signal, true);
 
 export async function normalizeLogo(input: string, output: string, signal?: AbortSignal) {
   await probe(input, 'image', undefined, signal);

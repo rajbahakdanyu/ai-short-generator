@@ -187,25 +187,30 @@ export function Studio() {
     selection: PaidSelection,
     videoKey: string,
     signal: AbortSignal,
+    referenceImage?: File,
   ) {
     if (!original.media || !original.imagePrompt?.trim()) return false;
     const sharedArtDirection = draftRef.current.artDirection;
     setVisualScene(original.id);
     setError('');
     try {
-      const response = await post(
-        'scene-visual',
-        {
-          consent: true,
-          kind: original.media.kind,
-          prompt: original.imagePrompt,
-          sharedArtDirection,
-          artDirectionOverride: original.artDirectionOverride,
-          selection: original.media.kind === 'image' ? selection.image : undefined,
-          videoKey: videoKey.trim() || undefined,
-        },
-        signal,
-      );
+      const request = {
+        consent: true,
+        kind: original.media.kind,
+        prompt: original.imagePrompt,
+        sharedArtDirection,
+        artDirectionOverride: original.artDirectionOverride,
+        selection: original.media.kind === 'image' ? selection.image : undefined,
+        videoKey: videoKey.trim() || undefined,
+      };
+      let body: unknown = request;
+      if (referenceImage) {
+        const form = new FormData();
+        form.set('request', JSON.stringify(request));
+        form.set('referenceImage', referenceImage, referenceImage.name);
+        body = form;
+      }
+      const response = await post('scene-visual', body, signal);
       const blob = await response.blob();
       const current = draftRef.current.scenes.find((item) => item.id === original.id);
       if (

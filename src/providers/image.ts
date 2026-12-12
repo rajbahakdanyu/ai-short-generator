@@ -1,12 +1,15 @@
 import {setTimeout} from 'node:timers/promises';
 import {z} from 'zod';
 import {downloadAsset} from './asset-download.ts';
+import {supportsImageReference} from './catalog.ts';
 import type {RemoteConfig} from './config.ts';
 import {geminiParts, readProviderJson, request} from './http.ts';
 
 const imageReply = z.object({
   data: z.array(z.object({url: z.string().optional(), b64_json: z.string().optional()})),
 });
+
+export type ImageReference = {data: Buffer; mimeType: string};
 
 async function generateReplicate(config: RemoteConfig, prompt: string, options: object) {
   const model = config.model.split('/').map(encodeURIComponent).join('/');
@@ -38,10 +41,13 @@ async function generateReplicate(config: RemoteConfig, prompt: string, options: 
 export async function generateImage(
   config: RemoteConfig & {options: object; aspectRatio?: string; size?: string},
   prompt: string,
+  reference?: ImageReference,
 ) {
   const {options, size, provider, model, officialOpenAi} = config;
   const aspect = config.aspectRatio ?? '9:16';
   if (provider === 'google') {
+    if (reference && !supportsImageReference(provider, model))
+      throw new Error('Reference images require a Gemini image-generation model.');
     if (model.replace(/^models\//, '').startsWith('imagen-')) {
       const id = encodeURIComponent(model.replace(/^models\//, ''));
       const response = await request(config, `/models/${id}:predict`, {
@@ -54,13 +60,26 @@ export async function generateImage(
       return Buffer.from(image, 'base64');
     }
     const parts = await geminiParts(config, {
-      contents: [{parts: [{text: prompt}]}],
+      contents: [
+        {
+          parts: [
+            {text: prompt},
+            ...(reference
+              ? [{inlineData: {mimeType: reference.mimeType, data: reference.data.toString('base64')}}]
+              : []),
+          ],
+        },
+      ],
       generationConfig: {responseModalities: ['IMAGE'], imageConfig: {aspectRatio: aspect}, ...options},
     });
     const image = parts.find((part) => part.inlineData?.mimeType?.startsWith('image/'))?.inlineData;
     if (!image) throw new Error('Gemini returned no image.');
     return Buffer.from(image.data, 'base64');
   }
+  if (reference)
+    throw new Error(
+      'Reference images are currently supported only by Google Gemini image-generation models.',
+    );
   if (provider === 'fal') {
     const path = model.split('/').map(encodeURIComponent).join('/');
     const shape = model.startsWith('xai/') ? {aspect_ratio: aspect} : {};

@@ -128,6 +128,8 @@ Select a range in a scene's narration and choose **Rewrite selection** to reques
 
 Use **Regenerate** beside a scene visual to replace only that scene's image or clip using its reviewed visual prompt. Choose/configure the image provider in the dialog; clip generation uses fal and needs `FAL_KEY` or a key entered for that request. Each request requires explicit charge consent. Cancellation after provider submission may still incur a charge. A generated replacement is applied only after a successful response; on failure the previous media remains untouched.
 
+For image regeneration, attach one PNG, JPEG, or WebP reference up to 10 MB when using a selected Google Gemini image-generation model. Before sending, Studio displays the provider, privacy, ownership, size, and billing limits and requires approval. It re-encodes the image locally to JPEG, strips metadata, and deletes the temporary upload after the request; reference images are not saved in the project. Studio does not estimate provider-specific image prices.
+
 Use **Scene history** to save up to five complete snapshots before making changes, compare a saved snapshot with the current scene, and restore it as one undoable edit. Snapshots keep private copies of their image/video and narration in this browser's IndexedDB so they remain restorable after those assets change. Delete individual versions or clear the history to free storage. Deleting a scene also clears its saved versions; undoing scene deletion does not restore that separate history.
 
 ### Audio mixing

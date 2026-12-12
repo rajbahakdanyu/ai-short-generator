@@ -644,6 +644,7 @@ test('Upload parsing stores files and enforces multipart limits', async () => {
       res.end(JSON.stringify({error: error instanceof Error ? error.message : String(error)}));
     }
   });
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = serverAddress(server);
   const send = async (body: FormData | Blob) => (await fetch(base, {method: 'POST', body})).json();
@@ -666,5 +667,122 @@ test('Upload parsing stores files and enforces multipart limits', async () => {
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('scene reference images are normalized locally and sent only to supported image models', async () => {
+  const workspace = process.cwd();
+  const directory = await mkdtemp(join(tmpdir(), 'short-studio-reference-'));
+  const referenceImage = await readFile(new URL('../demo/scene-1.jpg', import.meta.url));
+  const exif = Buffer.from('Exif\0\0PrivateFixtureGPS');
+  const exifLength = exif.length + 2;
+  const referenceWithMetadata = Buffer.concat([
+    referenceImage.subarray(0, 2),
+    Buffer.from([255, 225, exifLength >> 8, exifLength & 255]),
+    exif,
+    referenceImage.subarray(2),
+  ]);
+  let studio: ViteDevServer | undefined;
+  let providerCalls = 0;
+  let received:
+    | {contents: {parts: {text?: string; inlineData?: {mimeType: string; data: string}}[]}[]}
+    | undefined;
+  const provider = createHttpServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    providerCalls++;
+    received = JSON.parse(Buffer.concat(chunks).toString());
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{inlineData: {mimeType: 'image/jpeg', data: referenceImage.toString('base64')}}],
+            },
+          },
+        ],
+      }),
+    );
+  });
+  await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
+  try {
+    process.chdir(directory);
+    studio = await createServer({
+      configFile: false,
+      cacheDir: join(directory, 'vite-cache'),
+      plugins: [studioApi()],
+      server: {host: '127.0.0.1', port: 0, watch: null},
+    });
+    await studio.listen();
+    assert.ok(studio.httpServer);
+    const base = `${serverAddress(studio.httpServer)}/api/studio`;
+    const form = new FormData();
+    form.set(
+      'request',
+      JSON.stringify({
+        consent: true,
+        kind: 'image',
+        prompt: 'A new scene visual.',
+        selection: {
+          provider: 'google',
+          model: 'gemini-2.5-flash-image',
+          apiKey: 'fixture-key',
+          baseUrl: serverAddress(provider),
+        },
+      }),
+    );
+    form.set('referenceImage', new Blob([referenceWithMetadata], {type: 'image/jpeg'}), 'reference.jpg');
+    const response = await fetch(`${base}/scene-visual`, {
+      method: 'POST',
+      headers: {'X-Short-Studio': '1'},
+      body: form,
+    });
+    const responseBytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(response.status, 200, responseBytes.toString());
+    assert.deepEqual(responseBytes, referenceImage);
+    assert.equal(providerCalls, 1);
+    assert.ok(received?.contents[0]?.parts[0]?.text?.startsWith('A new scene visual.'));
+    assert.equal(received?.contents[0]?.parts[1]?.inlineData?.mimeType, 'image/jpeg');
+    const normalized = Buffer.from(received?.contents[0]?.parts[1]?.inlineData?.data ?? '', 'base64');
+    assert.ok(normalized.length > 0);
+    assert.notDeepEqual(normalized, referenceImage);
+    assert.ok(!normalized.includes(Buffer.from('PrivateFixtureGPS')));
+
+    await setTimeout(100);
+    const unsupported = new FormData();
+    unsupported.set(
+      'request',
+      JSON.stringify({
+        consent: true,
+        kind: 'image',
+        prompt: 'A new scene visual.',
+        selection: {
+          provider: 'openai',
+          model: 'gpt-image-1',
+          apiKey: 'fixture-key',
+          baseUrl: serverAddress(provider),
+        },
+      }),
+    );
+    unsupported.set(
+      'referenceImage',
+      new Blob([referenceWithMetadata], {type: 'image/jpeg'}),
+      'reference.jpg',
+    );
+    const rejected = await fetch(`${base}/scene-visual`, {
+      method: 'POST',
+      headers: {'X-Short-Studio': '1'},
+      body: unsupported,
+    });
+    assert.equal(rejected.status, 400);
+    assert.match((await rejected.json()).error, /Google Gemini image-generation model/);
+    assert.equal(providerCalls, 1);
+  } finally {
+    await studio?.close();
+    provider.closeAllConnections();
+    await new Promise<void>((resolve) => provider.close(() => resolve()));
+    process.chdir(workspace);
+    await rm(directory, {recursive: true, force: true});
   }
 });

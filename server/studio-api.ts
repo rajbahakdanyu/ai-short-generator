@@ -11,10 +11,11 @@ import {clearGenerationCache} from '../src/generation-cache.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
 import {generateHookAlternatives, rewriteSelectedText} from '../src/local-topic.ts';
-import {toWav} from '../src/media.ts';
+import {normalizeReferenceImage, toWav} from '../src/media.ts';
 import {mixAudio} from '../src/mix-audio.ts';
 import {narrationText, projectSchema} from '../src/project.ts';
 import {applyPronunciations} from '../src/pronunciation.ts';
+import {supportsImageReference} from '../src/providers/catalog.ts';
 import {paidImageProvider, paidProviders, setting} from '../src/providers/config.ts';
 import {generateImage} from '../src/providers/image.ts';
 import {generateClip} from '../src/providers/video.ts';
@@ -57,7 +58,7 @@ import {
   sceneVisualRequest,
   voiceRequest,
 } from './requests.ts';
-import {parseUpload, uploadPart} from './uploads.ts';
+import {parseUpload, type Upload, uploadPart} from './uploads.ts';
 
 const notFound = (res: ServerResponse) => json(res, 404, {error: 'Studio resource not found.'});
 
@@ -215,22 +216,73 @@ async function previewVoice(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
-async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) {
-  const {kind, prompt, sharedArtDirection, artDirectionOverride, selection, videoKey} =
-    sceneVisualRequest.parse(await readJson(req));
-  const visualPrompt = visualGenerationPrompt({
-    imagePrompt: prompt,
-    sharedArtDirection,
-    artDirectionOverride,
+const maxReferenceImageBytes = 10 * 1024 * 1024;
+
+async function readSceneVisualRequest(req: IncomingMessage) {
+  const contentType = req.headers['content-type'] ?? '';
+  if (!contentType.startsWith('multipart/form-data;'))
+    return {
+      input: sceneVisualRequest.parse(await readJson(req)),
+      referencePath: undefined,
+      upload: undefined,
+    };
+  const upload = await parseUpload(req, {
+    maxUploadBytes: maxReferenceImageBytes + 512_000,
+    maxFileBytes: maxReferenceImageBytes,
+    maxFiles: 1,
+    maxFields: 1,
+    maxParts: 2,
   });
+  try {
+    const request = upload.fields.get('request');
+    const referencePath = upload.files.get('referenceImage');
+    if (!request || upload.fields.size !== 1 || upload.files.size > 1)
+      throw new Error('Scene visual upload must contain a request and at most one reference image.');
+    if ([...upload.files.keys()].some((key) => key !== 'referenceImage'))
+      throw new Error('Unexpected file in scene visual upload.');
+    return {input: sceneVisualRequest.parse(JSON.parse(request)), referencePath, upload};
+  } catch (error) {
+    await upload.cleanup();
+    throw error;
+  }
+}
+
+function referenceImageMimeType(image: Buffer) {
+  if (image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+  if (image.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return 'image/jpeg';
+  if (image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP')
+    return 'image/webp';
+  throw new Error('Reference image must be a PNG, JPEG, or WebP file.');
+}
+
+async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) {
+  let upload: Upload | undefined;
+  let directory: string | undefined;
   const controller = new AbortController();
   const cancel = () => controller.abort();
   res.once('close', cancel);
-  const directory = await mkdtemp(join(tmpdir(), 'short-studio-visual-'));
   try {
+    const visual = await readSceneVisualRequest(req);
+    upload = visual.upload;
+    const {kind, prompt, sharedArtDirection, artDirectionOverride, selection, videoKey} = visual.input;
+    const visualPrompt = visualGenerationPrompt({
+      imagePrompt: prompt,
+      sharedArtDirection,
+      artDirectionOverride,
+    });
+    directory = await mkdtemp(join(tmpdir(), 'short-studio-visual-'));
     if (kind === 'image') {
       const config = paidImageProvider(selection);
-      const image = await generateImage({...config, signal: controller.signal}, visualPrompt);
+      let reference: {data: Buffer; mimeType: string} | undefined;
+      if (visual.referencePath) {
+        if (!supportsImageReference(config.provider, config.model))
+          throw new Error('Reference images require a Google Gemini image-generation model.');
+        referenceImageMimeType(await readFile(visual.referencePath));
+        const normalized = join(directory, 'reference.jpg');
+        await normalizeReferenceImage(visual.referencePath, normalized, controller.signal);
+        reference = {data: await readFile(normalized), mimeType: 'image/jpeg'};
+      }
+      const image = await generateImage({...config, signal: controller.signal}, visualPrompt, reference);
       controller.signal.throwIfAborted();
       const contentType = image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
         ? 'image/png'
@@ -245,6 +297,7 @@ async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) 
       res.end(image);
       return;
     }
+    if (visual.referencePath) throw new Error('Reference images are only supported for image generation.');
     const key = videoKey ?? setting('FAL_KEY');
     if (!key) throw new Error('Enter a fal API key to regenerate this clip.');
     const clip = await generateClip(key, visualPrompt, join(directory, 'request'), {
@@ -255,7 +308,8 @@ async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) 
     res.end(clip);
   } finally {
     res.off('close', cancel);
-    await rm(directory, {recursive: true, force: true});
+    await upload?.cleanup();
+    if (directory) await rm(directory, {recursive: true, force: true});
   }
 }
 
