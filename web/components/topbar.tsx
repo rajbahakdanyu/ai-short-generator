@@ -7,6 +7,7 @@ import {
   ClipboardPaste,
   FolderOpen,
   Info,
+  ListOrdered,
   Palette,
   Plus,
   RotateCcw,
@@ -42,6 +43,7 @@ export function Topbar({
   openLocal,
   openPaid,
   openHistory,
+  openQueue,
   openBrandKits,
   showGuide,
 }: {
@@ -59,6 +61,7 @@ export function Topbar({
   openLocal: (tab: LocalTab) => void;
   openPaid: () => void;
   openHistory: () => void;
+  openQueue: () => void;
   openBrandKits: () => void;
   showGuide: () => void;
 }) {
@@ -124,10 +127,14 @@ export function Topbar({
           <Menu position="bottom-end">
             <MenuButton label="Generate" />
             <Menu.Dropdown>
-              <Menu.Item disabled={busy} onClick={() => openLocal('short')}>
+              <Menu.Item leftSection={<ListOrdered size={15} />} onClick={openQueue}>
+                Job queue
+              </Menu.Item>
+              <Menu.Divider />
+              <Menu.Item disabled={busy && !running} onClick={() => openLocal('short')}>
                 Local generation
               </Menu.Item>
-              <Menu.Item disabled={busy} leftSection={<Sparkles size={15} />} onClick={openPaid}>
+              <Menu.Item disabled={busy && !running} leftSection={<Sparkles size={15} />} onClick={openPaid}>
                 Paid generation
               </Menu.Item>
               <Menu.Divider />
@@ -144,7 +151,7 @@ export function Topbar({
               <Button
                 className="primary"
                 loading={running}
-                disabled={!!exportIssue || !hydrated || busy}
+                disabled={!!exportIssue || !hydrated || (busy && !running)}
                 leftSection={<ArrowDownToLine size={16} />}
                 onClick={exportVideo}
               >

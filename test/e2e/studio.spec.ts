@@ -48,6 +48,70 @@ test('model manager shows pinned model details and gates installation on licence
   await page.keyboard.press('Escape');
 });
 
+test('paid queue entries expose restart credential re-entry', async ({page}) => {
+  const id = '80128e2d-cc88-44e1-b9fc-0e61e906d067';
+  let startedBody: Record<string, unknown> | undefined;
+  await page.route('**/api/studio/queue', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {id, position: 0, kind: 'paid', requiresCredentials: true, startedAt: Date.now()},
+      ]),
+    }),
+  );
+  await page.route(`**/api/studio/jobs/${id}/queue`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'paid',
+        input: {
+          mode: 'plan',
+          topic: 'Queue credentials',
+          storyTemplate: 'question',
+          targetDurationSeconds: 45,
+          selection: {
+            script: {
+              provider: 'compatible',
+              model: 'fixture',
+              baseUrl: 'http://127.0.0.1:1234',
+            },
+          },
+        },
+      }),
+    }),
+  );
+  await page.route(`**/api/studio/jobs/${id}/start`, async (route) => {
+    startedBody = route.request().postDataJSON();
+    await route.fulfill({status: 202, contentType: 'application/json', body: JSON.stringify({id})});
+  });
+  await page.route(`**/api/studio/jobs/${id}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({phase: 'Queued', progress: 0, queuePosition: 1}),
+    }),
+  );
+
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Generate', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Job queue'}).click();
+  const queueDialog = page.getByRole('dialog', {name: 'Job queue'});
+  await expect(queueDialog.getByText('Re-enter provider credentials to resume')).toBeVisible();
+  await queueDialog.getByRole('button', {name: 'Re-enter credentials'}).click();
+
+  const credentialsDialog = page.getByRole('dialog', {name: 'Re-enter queued job credentials'});
+  await expect(credentialsDialog.getByText('Credentials were not stored.')).toBeVisible();
+  await credentialsDialog.getByLabel('Script API key').fill('re-entered-test-key');
+  const started = page.waitForRequest((request) => request.url().endsWith(`/jobs/${id}/start`));
+  await credentialsDialog.getByRole('button', {name: 'Start queued job'}).click();
+  await started;
+  expect(startedBody).toMatchObject({
+    selection: {script: {apiKey: 're-entered-test-key'}},
+  });
+});
+
 test('hardware recommendations remain advisory until explicitly applied', async ({page}) => {
   await page.route('**/api/studio/hardware', (route) =>
     route.fulfill({

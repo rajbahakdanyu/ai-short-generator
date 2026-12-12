@@ -61,7 +61,14 @@ export type Draft = {
   pronunciations?: Pronunciation[];
 };
 export type Job = {
-  phase: 'Uploading media' | 'Preparing scenes' | 'Rendering video' | 'Complete' | 'Failed' | 'Cancelled';
+  phase:
+    | 'Uploading media'
+    | 'Queued'
+    | 'Preparing scenes'
+    | 'Rendering video'
+    | 'Complete'
+    | 'Failed'
+    | 'Cancelled';
   progress: number;
   error?: string;
   id?: string;
@@ -85,6 +92,8 @@ export type Job = {
   }[];
   resumable?: boolean;
   resumeNeedsProviders?: boolean;
+  queuePosition?: number;
+  requiresCredentials?: boolean;
   forceRegenerate?: boolean;
   usage?: {script: number; visual: number; voice: number};
   providerReportedUsage?: {
@@ -148,7 +157,8 @@ export type StudioDialog =
   | 'brand-kits'
   | 'import'
   | 'library'
-  | 'outputs';
+  | 'outputs'
+  | 'queue';
 export type PaidInput = {
   topic: string;
   storyTemplate?: StoryTemplate;

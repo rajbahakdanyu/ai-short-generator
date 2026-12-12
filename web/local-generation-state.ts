@@ -117,7 +117,7 @@ export function useLocalGeneration({
   }
 
   async function prepareReview() {
-    if (!review || running || hookLoading) return;
+    if (!review || hookLoading) return;
     if (localReviewNeedsHookApproval(review)) return;
     setDialog('export');
     try {
@@ -131,7 +131,7 @@ export function useLocalGeneration({
   }
 
   async function upgradeDraft() {
-    if (!review || running || !review.canUpgrade) return;
+    if (!review?.canUpgrade) return;
     setDialog('export');
     setJob({
       id: review.id,

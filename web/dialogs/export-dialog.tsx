@@ -48,7 +48,11 @@ export function ExportDialog({
   const showingCover = opened && coverUrl === videoUrl && !!videoUrl;
 
   function cancel(id: string) {
-    if (window.confirm('Stop generation? Completed provider calls may still be charged.'))
+    const queued = job?.phase === 'Queued';
+    const confirmation = queued
+      ? 'Cancel this queued job? It will be removed without starting.'
+      : 'Stop generation? Completed provider calls may still be charged.';
+    if (window.confirm(confirmation))
       void post(`jobs/${id}/cancel`).catch((issue) => setError(errorMessage(issue)));
   }
 
@@ -76,6 +80,12 @@ export function ExportDialog({
     >
       <div aria-live="polite" className="export-status">
         <strong>{job?.phase}</strong>
+        {job?.phase === 'Queued' && (
+          <p>
+            Waiting in position {job.queuePosition ?? '…'}. Manage waiting jobs from Generate → Job queue.
+            {job.requiresCredentials && ' Re-enter provider credentials before this paid job can start.'}
+          </p>
+        )}
         {running && job?.detail && (
           <p>
             {job.detail} · <Elapsed since={job.startedAt} /> elapsed
@@ -177,7 +187,7 @@ export function ExportDialog({
         )}
         {running && id && (
           <Button variant="default" onClick={() => cancel(id)}>
-            Stop generation
+            {job?.phase === 'Queued' ? 'Cancel queued job' : 'Stop generation'}
           </Button>
         )}
         {!running && id && job.resumable && (
@@ -185,7 +195,7 @@ export function ExportDialog({
             Resume generation
           </Button>
         )}
-        {running && (
+        {running && job?.phase !== 'Queued' && (
           <Progress
             value={(job?.progress ?? 0) * 100}
             color="lime"

@@ -517,13 +517,15 @@ storyboard and completed local stages for resume.
 | #31  | Model manager                  | **Complete:** pinned model metadata and usage, explicit licence acceptance, verified downloads, and dependency-aware, checksum-safe removal. |
 | #32  | Hardware-aware suggestions     | **Complete:** measured platform/RAM/CPU heuristics, untested-platform warnings, explicit application, and visible trade-offs.                |
 | #33  | Quick-draft mode               | **Complete:** labelled animated/540p drafts upgrade explicitly to illustrated/1080p while reusing narration; extra local work is disclosed.  |
-| #28  | Job queue                      | Initially preserve one active worker; queued jobs can be reordered/cancelled and survive restart without persisting tab-only secrets.        |
+| #28  | Job queue                      | **Complete:** One worker; queued work persists, can be reordered/cancelled, and never saves tab-only credentials.                            |
 | #29  | Batch topics                   | Imports create reviewable storyboards; batch media generation requires approval and enforces limits at execution time.                       |
 | #38  | Storage dashboard              | **Complete:** separates model/cache/job storage and previews exact app-managed cleanup targets without deleting model or browser data.       |
 
-Choose whether queues persist credentials through an OS keychain or require
-re-entry. Do not expand concurrency until memory limits, cancellation, and
-provider rate limits are tested.
+Decision: require credentials to be re-entered after restart; do not persist
+provider secrets or use an OS keychain. Paid queue items preserve provider/model
+choices and wait for explicit re-entry. Local generation and exports resume
+automatically. Queueing preserves one active worker; do not expand concurrency
+until memory limits, cancellation, and provider rate limits are tested.
 
 ## Phase 6: series, languages, and publishing
 

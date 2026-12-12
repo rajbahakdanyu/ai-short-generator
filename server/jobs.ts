@@ -23,6 +23,12 @@ export type ProviderReportedUsage = {
 } & ProviderTokenUsage;
 export const maxProviderActivityEvents = 250;
 
+export type QueuePayload =
+  | {kind: 'paid'; input: unknown}
+  | {kind: 'local'; input: unknown}
+  | {kind: 'render'}
+  | {kind: 'export'; fields: Record<string, string>; files: {key: string; name: string}[]};
+
 export function estimatedSpend(usage: Usage, estimate: Estimate) {
   return usage.script * estimate.script + usage.visual * estimate.visual + usage.voice * estimate.voice;
 }
@@ -43,8 +49,9 @@ export function appendProviderActivity(job: Job, activity: ProviderActivityInput
 }
 
 export type Job = {
-  phase: 'Preparing scenes' | 'Rendering video' | 'Complete' | 'Failed' | 'Cancelled';
+  phase: 'Queued' | 'Preparing scenes' | 'Rendering video' | 'Complete' | 'Failed' | 'Cancelled';
   progress: number;
+  queue?: QueuePayload;
   file?: string;
   draft?: 'project.json' | 'storyboard.json' | 'local-storyboard.json';
   error?: string;
@@ -76,6 +83,7 @@ export type Job = {
 };
 
 const writes = new Map<string, Promise<void>>();
+let queueOrderWrite = Promise.resolve();
 export async function saveJob(id: string, job: Job) {
   const snapshot = structuredClone(job);
   const previous = writes.get(id);
@@ -88,6 +96,31 @@ export async function saveJob(id: string, job: Job) {
   } finally {
     if (writes.get(id) === write) writes.delete(id);
   }
+}
+
+export async function saveQueueOrder(ids: string[]) {
+  const snapshot = [...ids];
+  const write = queueOrderWrite
+    .catch(() => {})
+    .then(async () => {
+      await mkdir(resolve('output'), {recursive: true});
+      await writeJson(join(resolve('output'), 'studio-queue.json'), snapshot);
+    });
+  queueOrderWrite = write;
+  await write;
+}
+
+export async function readQueueOrder() {
+  const manifest = await readOptional(join(resolve('output'), 'studio-queue.json'));
+  if (!manifest) return [];
+  const ids: unknown = JSON.parse(manifest.toString());
+  if (
+    !Array.isArray(ids) ||
+    !ids.every((id) => typeof id === 'string' && idPattern.test(id)) ||
+    new Set(ids).size !== ids.length
+  )
+    throw new Error('The saved Studio queue is invalid.');
+  return ids;
 }
 
 export async function readJob(id: string): Promise<Job | undefined> {
@@ -142,6 +175,7 @@ export const isResumable = (job: Job) => !!job.draft && (job.phase === 'Failed' 
 export function jobStatus(job: Job) {
   return {
     phase: job.phase,
+    queueKind: job.queue?.kind,
     progress: job.progress,
     error: job.error,
     detail: job.detail,
@@ -245,7 +279,20 @@ export async function listJobs(active?: string) {
       intermediateBytes: Math.max(0, bytes - finalBytes),
     });
   }
+
   return jobs.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export async function listQueuedJobs() {
+  const dirs = await readdir(resolve('output'), {withFileTypes: true}).catch(ifMissing([]));
+  const jobs: {id: string; job: Job}[] = [];
+  for (const dir of dirs) {
+    const id = dir.name.slice(7);
+    if (!dir.isDirectory() || !dir.name.startsWith('studio-') || !idPattern.test(id)) continue;
+    const job = await readJob(id);
+    if (job?.phase === 'Queued' && job.queue) jobs.push({id, job});
+  }
+  return jobs.sort((a, b) => a.job.startedAt - b.job.startedAt || a.id.localeCompare(b.id));
 }
 
 export function deleteJob(id: string) {

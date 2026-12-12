@@ -28,6 +28,7 @@ import {
   ReplaceProjectDialog,
   SavedProjectsDialog,
 } from './dialogs/project-dialogs.tsx';
+import {QueueDialog} from './dialogs/queue-dialog.tsx';
 import {useDraft} from './draft-state.ts';
 import {failedJob, useStudioJobs} from './job-state.ts';
 import {useProjectLibrary} from './library-state.ts';
@@ -91,6 +92,8 @@ export function Studio() {
   const [dialog, setDialog] = useState<StudioDialog>();
   const [paidSelection, setPaidSelection] = useState<PaidSelection>({});
   const [resumeId, setResumeId] = useState<string>();
+  const [queuedPaidId, setQueuedPaidId] = useState<string>();
+  const [queuedPaidInput, setQueuedPaidInput] = useState<PaidInput>();
   const [storage, setStorage] = useState<StorageReport>();
   const [guideDismissed, setGuideDismissed] = useLocalStorage({
     key: 'short-studio-guide-dismissed',
@@ -113,7 +116,11 @@ export function Studio() {
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const issue = exportIssue(draft);
-  const closeDialog = () => setDialog(undefined);
+  const closeDialog = () => {
+    setDialog(undefined);
+    setQueuedPaidId(undefined);
+    setQueuedPaidInput(undefined);
+  };
   const applyKit = (branding: Draft['branding'], captionStyle: Draft['captionStyle']) =>
     setDraft((current) => applyBrandKit(current, branding, captionStyle));
 
@@ -303,19 +310,33 @@ export function Studio() {
   }
 
   async function exportVideo() {
-    if (issue || busy) return;
+    if (issue || (busy && !running)) return;
     setJob({phase: 'Uploading media', progress: 0});
     setDialog('export');
     try {
       const id = await startJob('export', await exportForm(draft));
-      setJob({id, phase: 'Preparing scenes', progress: 0});
+      setJob({id, phase: 'Queued', progress: 0});
     } catch (problem) {
       setJob(failedJob(problem));
     }
   }
 
   async function startPaid(input: PaidInput, track?: File) {
-    if (busy) return;
+    if (queuedPaidId) {
+      const id = queuedPaidId;
+      setJob({id, phase: 'Queued', progress: 0});
+      setDialog('export');
+      try {
+        await post(`jobs/${id}/start`, {selection: input.selection, videoKey: input.videoKey});
+        setQueuedPaidId(undefined);
+        setQueuedPaidInput(undefined);
+        setJob({id, phase: 'Queued', progress: 0});
+      } catch (problem) {
+        setJob(failedJob(problem, job));
+      }
+      return;
+    }
+    if (busy && !running) return;
     if (!resumeId) setJob({phase: 'Preparing scenes', progress: 0});
     setDialog('export');
     try {
@@ -326,15 +347,31 @@ export function Studio() {
         return;
       }
       const id = await startJob('paid', paidBody(input, track));
-      setJob({id, phase: 'Preparing scenes', progress: 0});
+      setJob({id, phase: 'Queued', progress: 0});
     } catch (problem) {
       setJob(failedJob(problem, resumeId ? job : undefined));
     }
   }
 
   function openPaid(id?: string) {
+    setQueuedPaidId(undefined);
+    setQueuedPaidInput(undefined);
     setResumeId(id);
     setDialog('paid');
+  }
+
+  async function reenterQueuedPaid(id: string) {
+    try {
+      const saved = await getJson<{kind: string; input?: PaidInput}>(`jobs/${id}/queue`);
+      if (saved.kind !== 'paid' || !saved.input) throw new Error('This queue item is not a paid job.');
+      setResumeId(undefined);
+      setQueuedPaidId(id);
+      setQueuedPaidInput(saved.input);
+      setPaidSelection(saved.input.selection);
+      setDialog('paid');
+    } catch (problem) {
+      report(problem);
+    }
   }
 
   async function showHistory() {
@@ -373,6 +410,7 @@ export function Studio() {
         openLocal={local.open}
         openPaid={() => openPaid()}
         openHistory={() => void showHistory().catch(report)}
+        openQueue={() => setDialog('queue')}
         openBrandKits={() => setDialog('brand-kits')}
         showGuide={() => {
           setGuideDismissed(false);
@@ -500,6 +538,7 @@ export function Studio() {
         <Suspense fallback={null}>
           <PaidDialog
             resume={!!resumeId}
+            queuedInput={queuedPaidInput}
             spendingLimit={resumeId ? job?.spendingLimit : undefined}
             draft={draft}
             selection={paidSelection}
@@ -532,13 +571,23 @@ export function Studio() {
         close={library.closeIncoming}
         open={(next) => void library.replaceDraft(next)}
       />
-      <LocalGenerationDialog opened={dialog === 'local'} close={closeDialog} local={local} busy={busy} />
+      <LocalGenerationDialog
+        opened={dialog === 'local'}
+        close={closeDialog}
+        local={local}
+        busy={busy && !running}
+      />
       <DiagnosticsDialog opened={dialog === 'diagnostics'} close={closeDialog} settings={local.settings} />
       <ModelManagerDialog
         opened={dialog === 'model-manager'}
         close={closeDialog}
         settings={local.settings}
         busy={busy}
+      />
+      <QueueDialog
+        opened={dialog === 'queue'}
+        close={closeDialog}
+        reenterCredentials={(id) => void reenterQueuedPaid(id)}
       />
       <PasteScriptDialog
         opened={dialog === 'script'}

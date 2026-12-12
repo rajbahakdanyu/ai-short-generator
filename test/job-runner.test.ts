@@ -3,7 +3,7 @@ import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {createJobRunner} from '../server/job-runner.ts';
+import {createJobRunner, type PendingJob} from '../server/job-runner.ts';
 import {type Job, restartJob} from '../server/jobs.ts';
 
 test('restarting a job clears timings from the previous attempt', async () => {
@@ -127,4 +127,75 @@ test('cancelled jobs persist their terminal status before releasing the slot', a
 
   assert.equal(job.phase, 'Cancelled');
   assert.equal(runner.claim(), true);
+});
+
+test('queued jobs persist order, can move and cancel, and run serially', async () => {
+  const orderWrites: string[][] = [];
+  const saved = new Map<string, Job>();
+  const runOrder: string[] = [];
+  let releaseFirst!: () => void;
+  let signalFirstStarted!: () => void;
+  let signalLastFinished!: () => void;
+  const firstStarted = new Promise<void>((resolve) => {
+    signalFirstStarted = resolve;
+  });
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const lastFinished = new Promise<void>((resolve) => {
+    signalLastFinished = resolve;
+  });
+  const runner = createJobRunner(
+    async (id, job) => {
+      saved.set(id, structuredClone(job));
+    },
+    async (ids) => {
+      orderWrites.push([...ids]);
+    },
+  );
+  const first: Job = {phase: 'Preparing scenes', progress: 0, startedAt: Date.now()};
+  assert.equal(runner.claim(), true);
+  runner.start({
+    id: 'active-job',
+    job: first,
+    task: async () => {
+      runOrder.push('active-job');
+      signalFirstStarted();
+      await firstGate;
+    },
+  });
+  await firstStarted;
+
+  const makeQueued = (id: string, signal?: () => void): PendingJob => ({
+    id,
+    job: {phase: 'Preparing scenes', progress: 0, startedAt: Date.now()},
+    queue: {kind: 'local', input: {topic: id}},
+    task: async () => {
+      runOrder.push(id);
+      signal?.();
+    },
+  });
+  const second = makeQueued('second-job');
+  const third = makeQueued('third-job', signalLastFinished);
+  await runner.enqueue(second);
+  await runner.enqueue(third);
+
+  assert.deepEqual(
+    runner.queuedJobs().map(({id}) => id),
+    ['second-job', 'third-job'],
+  );
+  assert.equal(await runner.reorder('third-job', 0), true);
+  assert.equal(await runner.cancelQueued('second-job'), true);
+  assert.equal(saved.get('second-job')?.phase, 'Cancelled');
+  assert.equal(saved.get('second-job')?.queue, undefined);
+  assert.deepEqual(orderWrites.at(-1), ['third-job']);
+
+  releaseFirst();
+  await lastFinished;
+  for (let attempt = 0; runner.activeId && attempt < 20; attempt++)
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(runOrder, ['active-job', 'third-job']);
+  assert.equal(saved.get('third-job')?.phase, 'Complete');
+  assert.deepEqual(orderWrites.at(-1), []);
 });

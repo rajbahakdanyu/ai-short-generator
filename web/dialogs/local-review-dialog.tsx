@@ -366,14 +366,14 @@ export function LocalReviewDialog({
             />
           ))}
           {review.upgradingDraft ? null : review.canUpgrade ? (
-            <Button className="primary" onClick={upgrade} disabled={busy || hookLoading}>
+            <Button className="primary" onClick={upgrade} disabled={hookLoading}>
               Upgrade approved storyboard
             </Button>
           ) : (
             <Button
               className="primary"
               onClick={prepare}
-              disabled={busy || hookLoading || localReviewNeedsHookApproval(review)}
+              disabled={hookLoading || localReviewNeedsHookApproval(review)}
             >
               {review.quickDraft
                 ? 'Generate quick-draft visuals, narration, and 540p MP4'

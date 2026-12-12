@@ -1,10 +1,10 @@
 import {randomUUID} from 'node:crypto';
-import {copyFile, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {copyFile, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {Plugin} from 'vite';
-import type {z} from 'zod';
+import {z} from 'zod';
 import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
 import {clearGenerationCache, generationCacheDirectory} from '../src/generation-cache.ts';
@@ -29,7 +29,7 @@ import {visualGenerationPrompt} from '../src/visual-prompt.ts';
 import {collectDiagnostics} from './diagnostics.ts';
 import {localHardwareSuggestion} from './hardware.ts';
 import {isLocalRequest, json, mediaType, readJson, serveMedia} from './http.ts';
-import {createJobRunner, type PendingJob} from './job-runner.ts';
+import {createJobRunner, type PendingJob, type RestoredJob} from './job-runner.ts';
 import {
   createJob,
   deleteJob,
@@ -39,12 +39,15 @@ import {
   jobDirectory,
   jobStatus,
   listJobs,
+  listQueuedJobs,
   pathSize,
   readDraft,
   readJob,
   readLocalBoard,
+  readQueueOrder,
   restartJob,
   saveJob,
+  saveQueueOrder,
 } from './jobs.ts';
 import {
   downloadManagedModel,
@@ -95,11 +98,16 @@ async function resumeJob(req: IncomingMessage, id: string): Promise<PendingJob> 
     const board = await readLocalBoard(id, settings);
     job.local = {...job.local, mode: 'prepare', settings};
     await restartJob(id, job, 'Preparing scenes');
-    return {id, job, task: (signal) => prepareLocalJob(board, settings, job, id, signal)};
+    return {
+      id,
+      job,
+      queue: {kind: 'local', input: {action: 'prepare', request: {mode: 'prepare', planId: id, board}}},
+      task: (signal) => prepareLocalJob(board, settings, job, id, signal),
+    };
   }
   if (!job.paid && job.draft === 'project.json') {
     await restartJob(id, job, 'Rendering video');
-    return {id, job, task: (signal) => renderJob(job, id, signal)};
+    return {id, job, queue: {kind: 'render'}, task: (signal) => renderJob(job, id, signal)};
   }
   if (!job.paid) throw new Error('This job has no resumable storyboard.');
   const input = paidRequest.parse(await readJson(req));
@@ -115,14 +123,61 @@ async function resumeJob(req: IncomingMessage, id: string): Promise<PendingJob> 
     job.estimate.limit = input.resumeLimit;
   }
   await restartJob(id, job, 'Preparing scenes');
-  return {id, job, task: (signal) => queuePaid({mode}, providers, job, id, {signal, videoKey})};
+  const queueInput = paidQueueInput({...input, mode, video, board: undefined}, providers);
+  return {
+    id,
+    job,
+    queue: {kind: 'paid', input: queueInput},
+    task: (signal) => queuePaid({mode}, providers, job, id, {signal, videoKey}),
+  };
+}
+
+function paidQueueInput(
+  input: z.infer<typeof paidRequest>,
+  providers: ReturnType<typeof paidProviders>,
+): z.infer<typeof paidRequest> {
+  const pick = (
+    original: unknown,
+    config:
+      | {provider: string; model: string; endpoint: string}
+      | {provider: 'kokoro'; voice: string}
+      | undefined,
+  ) => {
+    if (!config) return undefined;
+    const originalObject = typeof original === 'object' && original !== null ? original : {};
+    if (!('endpoint' in config))
+      return {
+        ...originalObject,
+        provider: 'kokoro',
+        apiKey: undefined,
+        baseUrl: undefined,
+        model: undefined,
+        voice: config.voice,
+      };
+    return {
+      ...originalObject,
+      provider: config.provider,
+      model: config.model,
+      baseUrl: config.endpoint,
+      apiKey: undefined,
+    };
+  };
+  const {videoKey: _videoKey, ...safe} = input;
+  return paidRequest.parse({
+    ...safe,
+    selection: {
+      script: pick(input.selection?.script, providers.script),
+      image: pick(input.selection?.image, providers.image),
+      voice: pick(input.selection?.voice, providers.voice),
+    },
+  });
 }
 
 async function prepareLocal({
   planId: id,
   board: approved,
   upgradeQuickDraft,
-}: z.infer<typeof localPrepareRequest>) {
+}: z.infer<typeof localPrepareRequest>): Promise<PendingJob> {
   const job = await readJob(id);
   if (!job) throw new Error('This local storyboard no longer exists.');
   if (
@@ -157,14 +212,22 @@ async function prepareLocal({
   job.detail = upgradeQuickDraft ? 'Upgrading approved quick-draft scenes' : 'Preparing approved storyboard';
   await writeJson(join(jobDirectory(id), 'local-storyboard.json'), {...board, settings});
   await restartJob(id, job, 'Preparing scenes');
-  return {id, job, task: (signal: AbortSignal) => prepareLocalJob(board, settings, job, id, signal)};
+  return {
+    id,
+    job,
+    queue: {
+      kind: 'local',
+      input: {action: 'prepare', request: {mode: 'prepare', planId: id, board, upgradeQuickDraft}},
+    },
+    task: (signal: AbortSignal) => prepareLocalJob(board, settings, job, id, signal),
+  };
 }
 
 async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   const decoded = await readJson(req);
   if (localMode.parse(decoded).mode === 'prepare') return prepareLocal(localPrepareRequest.parse(decoded));
-  const {topic, sourceMaterial, mode, forceRegenerate, quickDraft, ...inputSettings} =
-    localGenerationRequest.parse(decoded);
+  const request = localGenerationRequest.parse(decoded);
+  const {topic, sourceMaterial, mode, forceRegenerate, quickDraft, ...inputSettings} = request;
   const settings = localSettings.parse({
     ...inputSettings,
     ...(quickDraft ? {format: 'animated'} : {}),
@@ -177,6 +240,7 @@ async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   return {
     id,
     job,
+    queue: {kind: 'local', input: {action: 'generate', request}},
     task: (signal) => runLocalJob(topic, mode, settings, job, id, signal, forceRegenerate, sourceMaterial),
   };
 }
@@ -221,16 +285,18 @@ async function startPaid(req: IncomingMessage): Promise<PendingJob> {
     job.usage = {script: 0, visual: 0, voice: 0};
     await saveJob(id, job);
     if (track) await copyFile(track, join(jobDirectory(id), 'soundtrack.source'));
+    const queuedInput = paidQueueInput(input, providers);
     if (input.board) {
       await writeJson(join(jobDirectory(id), 'storyboard.json'), input.board);
       job.draft = 'storyboard.json';
       await saveJob(id, job);
     }
+    await form?.cleanup();
     return {
       id,
       job,
-      task: (signal) =>
-        queuePaid(input, providers, job, id, {signal, videoKey}).finally(() => form?.cleanup()),
+      queue: {kind: 'paid', input: queuedInput},
+      task: (signal) => queuePaid(input, providers, job, id, {signal, videoKey}),
     };
   } catch (error) {
     await form?.cleanup();
@@ -243,7 +309,31 @@ async function startExport(req: IncomingMessage): Promise<PendingJob> {
   try {
     const id = randomUUID();
     const job = await createJob(id);
-    return {id, job, task: (signal) => queueExport(form, job, id, signal).finally(form.cleanup)};
+    const inputDirectory = join(jobDirectory(id), 'queue-input');
+    await mkdir(inputDirectory, {recursive: true});
+    const files: {key: string; name: string}[] = [];
+    for (const [index, [key, path]] of [...form.files].entries()) {
+      const name = `${index}.upload`;
+      await copyFile(path, join(inputDirectory, name));
+      files.push({key, name});
+    }
+    const fields = Object.fromEntries(form.fields);
+    await form.cleanup();
+    const queuedForm: Upload = {
+      directory: inputDirectory,
+      fields: new Map(Object.entries(fields)),
+      files: new Map(files.map(({key, name}) => [key, join(inputDirectory, name)])),
+      cleanup: async () => {},
+    };
+    return {
+      id,
+      job,
+      queue: {kind: 'export', fields, files},
+      task: (signal) =>
+        queueExport(queuedForm, job, id, signal).finally(() =>
+          rm(inputDirectory, {recursive: true, force: true}),
+        ),
+    };
   } catch (error) {
     await form.cleanup();
     throw error;
@@ -574,7 +664,7 @@ async function sendJobResource(
 }
 
 export function studioApi(): Plugin {
-  const runner = createJobRunner();
+  const runner = createJobRunner(saveJob, saveQueueOrder);
   const busy = (res: ServerResponse) => json(res, 409, {error: 'Another generation is running.'});
   type ModelDownloadRecord = {
     status: 'downloading' | 'complete' | 'failed' | 'cancelled';
@@ -585,17 +675,127 @@ export function studioApi(): Plugin {
   const modelDownloads = new Map<string, ModelDownloadRecord>();
   const modelDownloadControllers = new Map<string, AbortController>();
   const modelBusy = (res: ServerResponse) => json(res, 409, {error: 'Another Studio task is running.'});
+  const restoredLocalRequest = z.discriminatedUnion('action', [
+    z.object({action: z.literal('generate'), request: localGenerationRequest}),
+    z.object({action: z.literal('prepare'), request: localPrepareRequest}),
+  ]);
+  const restoredExportRequest = z.object({
+    fields: z.record(z.string(), z.string()),
+    files: z.array(
+      z.object({
+        key: z.string().regex(/^(?:visual|voice)-\d+$|^(?:music|brand-logo)$/),
+        name: z.string().regex(/^\d+\.upload$/),
+      }),
+    ),
+  });
+
+  async function restoreTask(id: string, job: Job): Promise<RestoredJob> {
+    const queue = job.queue;
+    if (!queue) throw new Error(`Queued job ${id} is missing its saved request.`);
+    if (queue.kind === 'paid') return {id, job};
+    if (queue.kind === 'render') return {id, job, task: (signal) => renderJob(job, id, signal)};
+    if (queue.kind === 'local') {
+      const restored = restoredLocalRequest.parse(queue.input);
+      if (restored.action === 'generate') {
+        const {topic, sourceMaterial, mode, forceRegenerate, quickDraft, ...inputSettings} = restored.request;
+        const settings = localSettings.parse({...inputSettings, ...(quickDraft ? {format: 'animated'} : {})});
+        return {
+          id,
+          job,
+          task: (signal) =>
+            runLocalJob(topic, mode, settings, job, id, signal, forceRegenerate, sourceMaterial),
+        };
+      }
+      const request = restored.request;
+      const settings = localSettings.parse(job.local?.settings);
+      const board = localStoryboardSchema(settings).parse(request.board) as LocalStoryboard;
+      return {
+        id,
+        job,
+        task: (signal) => prepareLocalJob(board, settings, job, id, signal),
+      };
+    }
+    const restored = restoredExportRequest.parse(queue);
+    const directory = join(jobDirectory(id), 'queue-input');
+    const form: Upload = {
+      directory,
+      fields: new Map(Object.entries(restored.fields)),
+      files: new Map(restored.files.map(({key, name}) => [key, join(directory, name)])),
+      cleanup: async () => {},
+    };
+    return {
+      id,
+      job,
+      task: (signal) =>
+        queueExport(form, job, id, signal).finally(() => rm(directory, {recursive: true, force: true})),
+    };
+  }
+
+  let queueRestoration: Promise<void> | undefined;
+  function ensureQueueRestored() {
+    queueRestoration ??= (async () => {
+      const savedOrder = await readQueueOrder();
+      const onDisk = await listQueuedJobs();
+      const byId = new Map(onDisk.map(({id, job}) => [id, job]));
+      const orderedIds = [
+        ...savedOrder.filter((id) => byId.has(id)),
+        ...onDisk.map(({id}) => id).filter((id) => !savedOrder.includes(id)),
+      ];
+      const entries: RestoredJob[] = [];
+      for (const id of orderedIds) {
+        const job = byId.get(id);
+        if (job) entries.push(await restoreTask(id, job));
+      }
+      await runner.restore(entries);
+    })();
+    return queueRestoration;
+  }
 
   async function launch(res: ServerResponse, prepare: () => Promise<PendingJob>) {
-    if (!runner.claim()) return busy(res);
-    let pending: PendingJob;
-    try {
-      pending = await prepare();
-    } catch (error) {
-      runner.release();
-      throw error;
-    }
-    json(res, 202, {id: runner.start(pending)});
+    await ensureQueueRestored();
+    const pending = await prepare();
+    json(res, 202, {id: await runner.enqueue(pending)});
+  }
+
+  async function startQueuedPaid(req: IncomingMessage, id: string) {
+    const queued = runner.queuedJobs().find((entry) => entry.id === id);
+    if (!queued?.requiresCredentials) throw new Error('This queued job is not waiting for credentials.');
+    const job = runner.queuedJob(id);
+    if (job?.queue?.kind !== 'paid' || !job.paid)
+      throw new Error('This paid queue item is no longer available.');
+    const credentials = z
+      .object({
+        selection: paidRequest.shape.selection,
+        videoKey: paidRequest.shape.videoKey,
+      })
+      .parse(await readJson(req));
+    const savedInput = paidRequest.parse(job.queue.input);
+    const input = paidRequest.parse({
+      ...savedInput,
+      selection: credentials.selection,
+      videoKey: credentials.videoKey,
+    });
+    const selection = input.selection;
+    if (
+      (input.mode === 'plan' && !selection?.script?.apiKey) ||
+      (input.mode !== 'plan' &&
+        ((!input.video && !selection?.image?.apiKey) ||
+          (selection?.voice?.provider !== 'kokoro' && !selection?.voice?.apiKey))) ||
+      (input.video && !input.videoKey)
+    )
+      throw new Error('Re-enter the API key for every remote provider used by this queued job.');
+    const providers = paidProviders(
+      input.mode === 'plan',
+      input.selection,
+      input.video,
+      input.mode !== 'plan',
+    );
+    if (providerFingerprint(providers, input.video) !== job.paid.fingerprint)
+      throw new Error('The saved provider or model settings changed. Restore the original settings.');
+    const videoKey = input.video ? input.videoKey : undefined;
+    if (!(await runner.attach(id, (signal) => queuePaid(input, providers, job, id, {signal, videoKey}))))
+      throw new Error('This queued job is no longer waiting for credentials.');
+    return id;
   }
 
   async function preview(
@@ -603,6 +803,7 @@ export function studioApi(): Plugin {
     res: ServerResponse,
     prepare: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
   ) {
+    await ensureQueueRestored();
     if (!runner.claim()) return busy(res);
     try {
       await prepare(req, res);
@@ -613,6 +814,8 @@ export function studioApi(): Plugin {
 
   async function removeJob(res: ServerResponse, id: string) {
     if (runner.activeId === id) return json(res, 409, {error: 'Stop the generation before deleting it.'});
+    if (runner.queuedJobs().some((entry) => entry.id === id))
+      return json(res, 409, {error: 'Cancel the queued job before deleting it.'});
     if (!(await readJob(id))) return json(res, 404, {error: 'Job not found.'});
     await deleteJob(id);
     json(res, 200, {});
@@ -625,8 +828,9 @@ export function studioApi(): Plugin {
     return path.match(pattern)?.[1];
   }
 
-  function startModelDownload(res: ServerResponse, id: string, licenseAccepted: boolean) {
+  async function startModelDownload(res: ServerResponse, id: string, licenseAccepted: boolean) {
     const totalBytes = modelDownloadTotal(id);
+    await ensureQueueRestored();
     if (!runner.claim()) return modelBusy(res);
     const controller = new AbortController();
     const state: ModelDownloadRecord = {status: 'downloading', totalBytes, transferredBytes: 0};
@@ -655,7 +859,19 @@ export function studioApi(): Plugin {
       if (path === '/api/studio/hardware') return json(res, 200, localHardwareSuggestion());
       if (path === '/api/studio/models/downloads') return json(res, 200, Object.fromEntries(modelDownloads));
       if (path === '/api/studio/jobs') return json(res, 200, await listJobs(runner.activeId));
+      if (path !== '/api/studio/queue' && !id) return notFound(res);
+      await ensureQueueRestored();
+      if (path === '/api/studio/queue') return json(res, 200, runner.queuedJobs());
       const job = id && (runner.activeJob(id) ?? (await readJob(id)));
+      if (id && resource === 'queue' && job) return json(res, 200, job.queue);
+      if (id && !resource && job) {
+        const queued = runner.queuedJobs().find((entry) => entry.id === id);
+        return json(res, 200, {
+          ...jobStatus(job),
+          queuePosition: queued ? queued.position + 1 : undefined,
+          requiresCredentials: queued?.requiresCredentials ?? false,
+        });
+      }
       return id && job ? sendJobResource(req, res, id, job, resource) : notFound(res);
     }
     if (req.method !== 'POST' && req.method !== 'DELETE') return notFound(res);
@@ -685,6 +901,7 @@ export function studioApi(): Plugin {
       const modelId = modelIdFromPath(path);
       if (modelId) {
         modelDownloadTotal(modelId);
+        await ensureQueueRestored();
         if (!runner.claim()) return modelBusy(res);
         try {
           const input = modelRemovalRequest.parse(await readJson(req));
@@ -702,6 +919,7 @@ export function studioApi(): Plugin {
       return json(res, 200, await estimateLocalDuration(profile));
     }
     if (req.method === 'POST' && path === '/api/studio/cache/clear') {
+      await ensureQueueRestored();
       if (!runner.claim()) return busy(res);
       try {
         const {expectedBytes} = cacheClearRequest.parse(await readJson(req));
@@ -716,9 +934,33 @@ export function studioApi(): Plugin {
         runner.release();
       }
     }
-    if (req.method === 'DELETE')
+    if (req.method === 'DELETE') {
+      await ensureQueueRestored();
       return id && !resource ? removeJob(res, id) : json(res, 404, {error: 'Job not found.'});
-    if (id && resource === 'cancel' && runner.cancel(id)) return json(res, 202, {});
+    }
+    if (id && resource === 'cancel') {
+      await ensureQueueRestored();
+      if (runner.cancel(id)) return json(res, 202, {});
+      if (await runner.cancelQueued(id)) {
+        await rm(join(jobDirectory(id), 'queue-input'), {recursive: true, force: true});
+        return json(res, 202, {});
+      }
+      if (!(await readJob(id))) return notFound(res);
+      return json(res, 409, {error: 'This job is no longer running or queued.'});
+    }
+    if (req.method === 'POST' && path === '/api/studio/queue/reorder') {
+      await ensureQueueRestored();
+      const {id: jobId, position} = z
+        .object({id: z.string().regex(idPattern), position: z.number().int().nonnegative()})
+        .parse(await readJson(req));
+      if (!(await runner.reorder(jobId, position)))
+        return json(res, 409, {error: 'That queue position is no longer available.'});
+      return json(res, 200, {});
+    }
+    if (req.method === 'POST' && id && resource === 'start') {
+      await ensureQueueRestored();
+      return json(res, 202, {id: await startQueuedPaid(req, id)});
+    }
     if (id && resource === 'resume') return launch(res, () => resumeJob(req, id));
     if (path === '/api/studio/voice') return preview(req, res, previewVoice);
     if (path === '/api/studio/audio-mix') return preview(req, res, previewAudioMix);

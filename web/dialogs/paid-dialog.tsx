@@ -38,6 +38,7 @@ type PaidPreflight = {stages: PreflightStage[]; reuse: string; timingWarning?: s
 export function PaidDialog({
   opened,
   resume,
+  queuedInput,
   spendingLimit,
   draft,
   close,
@@ -47,6 +48,7 @@ export function PaidDialog({
 }: {
   opened: boolean;
   resume: boolean;
+  queuedInput?: PaidInput;
   spendingLimit?: number;
   draft: Draft;
   close: () => void;
@@ -54,16 +56,18 @@ export function PaidDialog({
   selection: PaidSelection;
   setSelection: Dispatch<SetStateAction<PaidSelection>>;
 }) {
-  const [topic, setTopic] = useState('');
-  const [mode, setMode] = useState<PaidInput['mode']>('plan');
+  const [topic, setTopic] = useState(queuedInput?.topic ?? '');
+  const [mode, setMode] = useState<PaidInput['mode']>(queuedInput?.mode ?? 'plan');
   const [soundtrack, setSoundtrack] = useState<File | null>(null);
-  const [video, setVideo] = useState(false);
+  const [video, setVideo] = useState(queuedInput?.video ?? false);
   const [videoKey, setVideoKey] = useState('');
-  const [storyTemplate, setStoryTemplate] = useState<StoryTemplate>('question');
-  const [storyBeats, setStoryBeats] = useState('');
-  const [sourceMaterial, setSourceMaterial] = useState('');
-  const [artDirection, setArtDirection] = useState('');
-  const [targetDurationSeconds, setTargetDurationSeconds] = useState(45);
+  const [storyTemplate, setStoryTemplate] = useState<StoryTemplate>(queuedInput?.storyTemplate ?? 'question');
+  const [storyBeats, setStoryBeats] = useState(queuedInput?.storyBeats ?? '');
+  const [sourceMaterial, setSourceMaterial] = useState(queuedInput?.sourceMaterial ?? '');
+  const [artDirection, setArtDirection] = useState(queuedInput?.artDirection ?? '');
+  const [targetDurationSeconds, setTargetDurationSeconds] = useState(
+    queuedInput?.targetDurationSeconds ?? 45,
+  );
   const [reviewed, setReviewed] = useState(false);
   const [resumeLimit, setResumeLimit] = useState(spendingLimit);
   const [useBudget, setUseBudget] = useState(false);
@@ -71,10 +75,13 @@ export function PaidDialog({
   const [preflight, setPreflight] = useState<{fingerprint: string; result: PaidPreflight}>();
   const [preflightError, setPreflightError] = useState('');
   const [checkingPreflight, setCheckingPreflight] = useState(false);
-  const hasBoard =
-    !!draft.title.trim() &&
-    draft.scenes.length <= 8 &&
-    draft.scenes.every((scene) => scene.narration.trim() && scene.imagePrompt?.trim());
+  const queuedBoard = queuedInput?.board;
+  const sceneCount = queuedBoard?.scenes.length ?? draft.scenes.length;
+  const hasBoard = queuedBoard
+    ? true
+    : !!draft.title.trim() &&
+      draft.scenes.length <= 8 &&
+      draft.scenes.every((scene) => scene.narration.trim() && scene.imagePrompt?.trim());
   const visible: Stage[] = resume
     ? ['script', 'image', 'voice']
     : mode === 'plan'
@@ -84,13 +91,14 @@ export function PaidDialog({
         : ['image', 'voice'];
   const local = selection.voice?.provider === 'kokoro';
   const estimate =
-    mode === 'plan' ? prices.script : (prices.visual + (local ? 0 : prices.voice)) * draft.scenes.length;
+    mode === 'plan' ? prices.script : (prices.visual + (local ? 0 : prices.voice)) * sceneCount;
   const overBudget = useBudget && estimate > prices.limit + 1e-8;
-  const ready = resume || (!overBudget && (mode === 'plan' ? !!topic.trim() : hasBoard && reviewed));
+  const ready =
+    resume || !!queuedInput || (!overBudget && (mode === 'plan' ? !!topic.trim() : hasBoard && reviewed));
   const preflightRequest = {
     mode,
     video: !resume && mode !== 'plan' && video,
-    sceneCount: mode === 'plan' ? 1 : draft.scenes.length,
+    sceneCount: mode === 'plan' ? 1 : sceneCount,
     videoKey: videoKey.trim() || undefined,
     selection: cleanSelection(selection, visible),
   };
@@ -102,7 +110,9 @@ export function PaidDialog({
     artDirection,
     sourceMaterial,
     targetDurationSeconds,
-    scenes: draft.scenes.map(({name, narration, imagePrompt}) => ({name, narration, imagePrompt})),
+    scenes: queuedBoard
+      ? queuedBoard.scenes.map(({name, narration, imagePrompt}) => ({name, narration, imagePrompt}))
+      : draft.scenes.map(({name, narration, imagePrompt}) => ({name, narration, imagePrompt})),
     soundtrack: soundtrack
       ? {
           name: soundtrack.name,
@@ -133,13 +143,30 @@ export function PaidDialog({
     <Modal
       opened={opened}
       onClose={close}
-      title={resume ? 'Resume generation' : 'Generate from a topic'}
+      title={
+        resume
+          ? 'Resume generation'
+          : queuedInput
+            ? 'Re-enter queued job credentials'
+            : 'Generate from a topic'
+      }
       size="lg"
     >
       <form
         onSubmit={async (event) => {
           event.preventDefault();
           if (!ready || keyMissing || checkingPreflight) return;
+          if (queuedInput) {
+            submit(
+              {
+                ...queuedInput,
+                videoKey: videoKey.trim() || undefined,
+                selection: cleanSelection(selection, visible),
+              },
+              undefined,
+            );
+            return;
+          }
           if (!resume && !currentPreflight) {
             setPreflightError('');
             setCheckingPreflight(true);
@@ -203,7 +230,13 @@ export function PaidDialog({
         }}
       >
         <Stack gap="md">
-          {!resume && mode === 'plan' && (
+          {queuedInput && (
+            <Alert color="blue" title="Saved paid job">
+              Credentials were not stored. Re-enter the credentials below to continue the approved request.
+              {queuedInput.topic && <Text size="sm">Topic: {queuedInput.topic}</Text>}
+            </Alert>
+          )}
+          {!resume && !queuedInput && mode === 'plan' && (
             <>
               <TextInput
                 label="Topic"
@@ -252,7 +285,7 @@ export function PaidDialog({
               />
             </>
           )}
-          {!resume && (
+          {!resume && !queuedInput && (
             <Select
               label="What to generate"
               value={mode}
@@ -270,25 +303,31 @@ export function PaidDialog({
           {!resume && mode !== 'plan' && (
             <>
               <Text size="sm">
-                {hasBoard
-                  ? `Use the ${draft.scenes.length} scenes open in Studio.`
-                  : 'Generate and open a storyboard with visual prompts before preparing scenes.'}
+                {queuedInput
+                  ? `Resume the saved ${sceneCount}-scene storyboard.`
+                  : hasBoard
+                    ? `Use the ${draft.scenes.length} scenes open in Studio.`
+                    : 'Generate and open a storyboard with visual prompts before preparing scenes.'}
               </Text>
-              <Checkbox
-                label="I reviewed the storyboard and checked its educational claims"
-                checked={reviewed}
-                onChange={(event) => setReviewed(event.currentTarget.checked)}
-              />
-              <Select
-                label="Visuals"
-                value={video ? 'video' : 'image'}
-                allowDeselect={false}
-                data={[
-                  {value: 'image', label: 'Still illustrations'},
-                  {value: 'video', label: 'Cinematic video · fal WAN 2.7'},
-                ]}
-                onChange={(value) => setVideo(value === 'video')}
-              />
+              {!queuedInput && (
+                <>
+                  <Checkbox
+                    label="I reviewed the storyboard and checked its educational claims"
+                    checked={reviewed}
+                    onChange={(event) => setReviewed(event.currentTarget.checked)}
+                  />
+                  <Select
+                    label="Visuals"
+                    value={video ? 'video' : 'image'}
+                    allowDeselect={false}
+                    data={[
+                      {value: 'image', label: 'Still illustrations'},
+                      {value: 'video', label: 'Cinematic video · fal WAN 2.7'},
+                    ]}
+                    onChange={(value) => setVideo(value === 'video')}
+                  />
+                </>
+              )}
               {video && (
                 <Text size="sm">
                   Each scene requests a five-second portrait clip. Video generation can take several minutes.
@@ -305,9 +344,9 @@ export function PaidDialog({
               onChange={(event) => setVideoKey(event.currentTarget.value)}
             />
           )}
-          {resume ? (
+          {resume || queuedInput ? (
             <Stack gap="xs">
-              {spendingLimit !== undefined && (
+              {!queuedInput && spendingLimit !== undefined && (
                 <NumberInput
                   label="Total estimated spending limit (USD)"
                   min={spendingLimit}
@@ -317,8 +356,9 @@ export function PaidDialog({
                 />
               )}
               <Text size="sm">
-                Select the original providers and models. Studio reuses downloaded assets and completed
-                scenes.
+                {queuedInput
+                  ? 'The saved storyboard and media inputs are reused. Only explicit provider credentials are needed.'
+                  : 'Select the original providers and models. Studio reuses downloaded assets and completed scenes.'}
               </Text>
             </Stack>
           ) : (
@@ -355,7 +395,7 @@ export function PaidDialog({
             </>
           )}
           <ProviderFields visible={visible} selection={selection} setSelection={setSelection} />
-          {currentPreflight && (
+          {!queuedInput && currentPreflight && (
             <Alert color="blue" title="Preflight · no generation has started">
               <ul>
                 {currentPreflight.stages.map((stage) => (
@@ -392,12 +432,12 @@ export function PaidDialog({
               </Text>
             </Alert>
           )}
-          {preflightError && (
+          {!queuedInput && preflightError && (
             <Alert color="red" title="Preflight could not be completed">
               {preflightError}
             </Alert>
           )}
-          {!resume && mode !== 'plan' && (
+          {!resume && !queuedInput && mode !== 'plan' && (
             <FileInput
               label="Soundtrack"
               placeholder="Choose optional background audio"
@@ -408,15 +448,16 @@ export function PaidDialog({
             />
           )}
           <Text size="sm" c="dimmed">
-            Keys you enter stay in this tab until you reload it. Blank fields use configured defaults. The
-            selected providers may charge for this run.
+            {queuedInput
+              ? 'Credentials are required again after a restart and will not be saved with the queued job.'
+              : 'Keys you enter stay in this tab until you reload it. Blank fields use configured defaults. The selected providers may charge for this run.'}
           </Text>
           <div className="paid-dialog-actions">
             <Button
               type="button"
               variant="subtle"
               color="gray"
-              disabled={Object.keys(selection).length === 0}
+              disabled={queuedInput !== undefined || Object.keys(selection).length === 0}
               onClick={() => setSelection({})}
             >
               Clear overrides
@@ -433,15 +474,17 @@ export function PaidDialog({
               >
                 {checkingPreflight
                   ? 'Checking preflight...'
-                  : resume
-                    ? 'Resume'
-                    : !currentPreflight
-                      ? 'Review preflight'
-                      : mode === 'plan'
-                        ? 'Generate storyboard'
-                        : mode === 'prepare'
-                          ? 'Prepare scenes'
-                          : 'Generate and export'}
+                  : queuedInput
+                    ? 'Start queued job'
+                    : resume
+                      ? 'Resume'
+                      : !currentPreflight
+                        ? 'Review preflight'
+                        : mode === 'plan'
+                          ? 'Generate storyboard'
+                          : mode === 'prepare'
+                            ? 'Prepare scenes'
+                            : 'Generate and export'}
               </Button>
             </Group>
           </div>
