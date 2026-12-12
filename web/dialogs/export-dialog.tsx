@@ -1,9 +1,10 @@
 import {Alert, Button, Modal, Progress} from '@mantine/core';
 import {ArrowDownToLine, FolderOpen, Info} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {errorMessage} from '../../src/errors.ts';
 import {post} from '../api.ts';
 import {formatTime, type Job} from '../model.ts';
+import {CoverEditor} from './cover-editor.tsx';
 
 function Elapsed({since}: {since?: number}) {
   const [now, setNow] = useState(Date.now);
@@ -42,6 +43,9 @@ export function ExportDialog({
   const id = job?.id;
   const videoUrl =
     id && job.hasVideo && job.phase === 'Complete' ? `/api/studio/jobs/${id}/video` : undefined;
+  const [coverUrl, setCoverUrl] = useState<string>();
+  const video = useRef<HTMLVideoElement>(null);
+  const showingCover = opened && coverUrl === videoUrl && !!videoUrl;
 
   function cancel(id: string) {
     if (window.confirm('Stop generation? Completed provider calls may still be charged.'))
@@ -62,7 +66,14 @@ export function ExportDialog({
   }
 
   return (
-    <Modal opened={opened} onClose={close} title="Generation and export">
+    <Modal
+      opened={opened}
+      onClose={() => {
+        setCoverUrl(undefined);
+        close();
+      }}
+      title="Generation and export"
+    >
       <div aria-live="polite" className="export-status">
         <strong>{job?.phase}</strong>
         {running && job?.detail && (
@@ -122,7 +133,14 @@ export function ExportDialog({
         )}
         {videoUrl && (
           <>
-            <video className="export-video" src={videoUrl} controls playsInline preload="metadata">
+            <video
+              ref={video}
+              className="export-video"
+              src={videoUrl}
+              controls
+              playsInline
+              preload="metadata"
+            >
               <track
                 kind="captions"
                 src={`/api/studio/jobs/${id}/captions.vtt`}
@@ -139,6 +157,17 @@ export function ExportDialog({
             >
               Download MP4
             </Button>
+            <Button
+              variant="default"
+              aria-expanded={showingCover}
+              onClick={() => {
+                if (!showingCover) video.current?.pause();
+                setCoverUrl(showingCover ? undefined : videoUrl);
+              }}
+            >
+              {showingCover ? 'Close cover editor' : 'Edit cover'}
+            </Button>
+            {showingCover && <CoverEditor key={videoUrl} videoUrl={videoUrl} />}
           </>
         )}
         {!running && id && job.hasCaptions && (

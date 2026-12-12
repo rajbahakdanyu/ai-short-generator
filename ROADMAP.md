@@ -296,6 +296,11 @@ and Custom expose output dimensions and H.264 CRF. Settings survive project
 and draft round trips, keep the chosen aspect ratio, and do not affect timing.
 The Studio export test checks actual MP4 dimensions, codec, and CRF.
 
+**Completed: #25, cover editor.** Completed Studio exports can supply any
+rendered frame for a cover. The editor previews the crop and optional text,
+and downloads a separate PNG at the MP4's dimensions. A browser check verified
+frame selection, crop and text changes, and PNG dimensions.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |
