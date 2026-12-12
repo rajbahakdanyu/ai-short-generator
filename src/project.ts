@@ -42,6 +42,34 @@ export const sceneMetadata = z.object({
   imagePrompt: promptText.optional(),
   sources: z.string().max(4000).optional(),
 });
+export const videoPlaybackSchema = z.enum(['loop', 'freeze']);
+const videoSettings = {
+  videoStart: z.number().min(0).max(120).optional(),
+  videoEnd: z.number().positive().max(120).optional(),
+  videoSpeed: z.number().min(0.25).max(4).optional(),
+  videoPlayback: videoPlaybackSchema.optional(),
+};
+
+function validateVideoSettings(
+  scene: {
+    video?: string;
+    videoStart?: number;
+    videoEnd?: number;
+    videoSpeed?: number;
+    videoPlayback?: string;
+  },
+  ctx: z.RefinementCtx,
+) {
+  const hasSettings =
+    scene.videoStart !== undefined ||
+    scene.videoEnd !== undefined ||
+    scene.videoSpeed !== undefined ||
+    scene.videoPlayback !== undefined;
+  if (!scene.video && hasSettings)
+    ctx.addIssue({code: 'custom', path: ['video'], message: 'Video settings require a video clip.'});
+  if (scene.video && scene.videoEnd !== undefined && scene.videoEnd - (scene.videoStart ?? 0) < 1 / FPS)
+    ctx.addIssue({code: 'custom', path: ['videoEnd'], message: 'Clip out point must follow its in point.'});
+}
 const localPath = z.string().trim().min(1);
 export const projectTitle = z.string().trim().min(1).max(200);
 export const projectVersion = z.literal(1).default(1);
@@ -61,11 +89,16 @@ export const storyboardSchema = z.object({
         .extend({
           image: localPath.optional(),
           video: localPath.optional(),
+          ...videoSettings,
           audio: audioFilename.optional(),
           frames: sceneFrames.optional(),
           captions: sceneCaptions.optional(),
         })
-        .refine(({image, video}) => !(image && video), 'Choose one visual.'),
+        .superRefine((scene, ctx) => {
+          if (scene.image && scene.video)
+            ctx.addIssue({code: 'custom', path: ['video'], message: 'Choose one visual.'});
+          validateVideoSettings(scene, ctx);
+        }),
     )
     .min(1)
     .max(maxScenes),
@@ -93,6 +126,7 @@ export const projectSchema = z
               .string()
               .regex(/^scene-\d+\.mp4$/)
               .optional(),
+            ...videoSettings,
             diagram: diagramSchema.optional(),
             audio: audioFilename,
             frames: sceneFrames,
@@ -101,6 +135,7 @@ export const projectSchema = z
           .superRefine((scene, ctx) => {
             if (scene.image && scene.video)
               ctx.addIssue({code: 'custom', path: ['video'], message: 'Choose one visual.'});
+            validateVideoSettings(scene, ctx);
             scene.captions.forEach((_, index) => {
               const message = captionIssue(scene.captions, index, scene.frames);
               if (message) ctx.addIssue({code: 'custom', path: ['captions', index], message});

@@ -17,6 +17,10 @@ export type DraftScene = {
   seconds?: number;
   frames?: number;
   imagePrompt?: string;
+  videoStart?: number;
+  videoEnd?: number;
+  videoSpeed?: number;
+  videoPlayback?: 'loop' | 'freeze';
   sources?: string;
   voiceOutdated?: boolean;
   captions?: Scene['captions'];

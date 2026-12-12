@@ -48,6 +48,7 @@ pnpm generate --local-topic "Explain how a load balancer routes requests" --form
 ## Edit a Short in Studio
 
 - Add, rename, reorder, or delete scenes. Drop a still image or MP4 into each scene's **Visual** field.
+- For MP4 clips, set in/out points and playback speed in **Scene details**, then choose whether the clip loops or freezes on its last frame. These settings are saved with the project and shared by preview and export.
 - Pick a **Local voice** for each scene, then use **Generate voice** and **Play** to audition it. Heart is the default. Narration or voice edits mark the recording as outdated and keep the old edit in undo history. Voice replacement resets cue timing after confirmation. Upload your own recording or edit duration and individual cues in **Scene details**. Install Kokoro with `pnpm setup:voice` if it is missing. The bundled sample can preview and export without installing Kokoro.
 - Select **Full Short** in the preview to play and scrub across scenes, or **Scene** to focus on the selected shot. The preview uses the same Remotion composition as export and plays available narration and the optional soundtrack.
 - Use **Export MP4** to render and download the video. The saved project and MP4 live under `output/studio-*/`. Use the soundtrack volume control to set its level in preview and export.

@@ -2,6 +2,7 @@ import {audioMixSchema} from '../src/audio-mix.ts';
 import {defaultKokoroVoice} from '../src/kokoro-voices.ts';
 import {
   captionIssue,
+  FPS,
   maxCaptions,
   maxProjectFrames,
   maxSceneFrames,
@@ -30,6 +31,30 @@ export function newRecording(voice: Asset, seconds: number): Partial<DraftScene>
 export function exportSceneTiming(scene: DraftScene) {
   if (scene.voiceOutdated) return {};
   return {frames: scene.frames, captions: scene.voice ? scene.captions : undefined};
+}
+
+export function exportStoryboard(draft: Draft) {
+  return {
+    title: draft.title,
+    musicVolume: draft.musicVolume,
+    showCaptions: draft.showCaptions,
+    captionStyle: draft.captionStyle,
+    audioMix: draft.audioMix,
+    pronunciations: draft.pronunciations,
+    scenes: draft.scenes.map((scene) => ({
+      name: scene.name,
+      sources: scene.sources,
+      narration: scene.narration,
+      kokoroVoice: scene.kokoroVoice,
+      videoStart: scene.videoStart,
+      videoEnd: scene.videoEnd,
+      videoSpeed: scene.videoSpeed,
+      videoPlayback: scene.videoPlayback,
+      kind: scene.media?.kind,
+      ...exportSceneTiming(scene),
+      imagePrompt: scene.imagePrompt,
+    })),
+  };
 }
 
 export function withPronunciations(draft: Draft, pronunciations: Pronunciation[]): Draft {
@@ -78,6 +103,19 @@ export function exportIssue(draft: Draft) {
   });
   if (invalidCaptions) return 'Fix empty captions or invalid caption times';
   const frames = draft.scenes.map(framesFor);
+  const invalidVideoSettings = draft.scenes.some((scene) => {
+    const hasSettings =
+      scene.videoStart !== undefined ||
+      scene.videoEnd !== undefined ||
+      scene.videoSpeed !== undefined ||
+      scene.videoPlayback !== undefined;
+    if (scene.media?.kind !== 'video') return hasSettings;
+    return (
+      (scene.videoEnd !== undefined && scene.videoEnd - (scene.videoStart ?? 0) < 1 / FPS) ||
+      (scene.videoSpeed !== undefined && (scene.videoSpeed < 0.25 || scene.videoSpeed > 4))
+    );
+  });
+  if (invalidVideoSettings) return 'Fix video clip trim and playback settings';
   if (
     draft.scenes.length > maxScenes ||
     frames.some((count) => count > maxSceneFrames) ||

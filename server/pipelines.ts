@@ -182,6 +182,10 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
       narration: scene.narration,
       imagePrompt: scene.imagePrompt,
       kokoroVoice: scene.kokoroVoice,
+      videoStart: scene.videoStart,
+      videoEnd: scene.videoEnd,
+      videoSpeed: scene.videoSpeed,
+      videoPlayback: scene.videoPlayback,
       [scene.kind]: filename,
     });
     let voice: string | undefined;

@@ -1,7 +1,7 @@
 import type {AudioMixInput} from '../src/audio-mix.ts';
 import {assetBlob} from './assets.ts';
 import type {Draft, PaidInput} from './model.ts';
-import {exportSceneTiming} from './scene-state.ts';
+import {exportStoryboard} from './scene-state.ts';
 
 export class ApiError extends Error {
   constructor(
@@ -45,26 +45,7 @@ export function remove(path: string) {
 
 export async function exportForm(draft: Draft) {
   const form = new FormData();
-  form.set(
-    'storyboard',
-    JSON.stringify({
-      title: draft.title,
-      musicVolume: draft.musicVolume,
-      showCaptions: draft.showCaptions,
-      captionStyle: draft.captionStyle,
-      audioMix: draft.audioMix,
-      pronunciations: draft.pronunciations,
-      scenes: draft.scenes.map((scene) => ({
-        name: scene.name,
-        sources: scene.sources,
-        narration: scene.narration,
-        kokoroVoice: scene.kokoroVoice,
-        kind: scene.media?.kind,
-        ...exportSceneTiming(scene),
-        imagePrompt: scene.imagePrompt,
-      })),
-    }),
-  );
+  form.set('storyboard', JSON.stringify(exportStoryboard(draft)));
   for (const [i, scene] of draft.scenes.entries()) {
     if (!scene.media) throw new Error(`Add a visual to scene ${i + 1}.`);
     form.set(`visual-${i}`, await assetBlob(scene.media), scene.media.name);

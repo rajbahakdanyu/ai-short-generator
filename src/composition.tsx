@@ -1,10 +1,12 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   AbsoluteFill,
   Audio,
+  Freeze,
   Html5Video,
   Img,
   interpolate,
+  Loop,
   OffthreadVideo,
   Sequence,
   staticFile,
@@ -30,6 +32,70 @@ export type PlaybackProps = {
 };
 export const shortWidth = 1080;
 export const shortHeight = 1920;
+
+function VideoVisual({
+  scene,
+  src,
+  preview,
+  onError,
+}: {
+  scene: PlaybackScene;
+  src: string;
+  preview?: boolean;
+  onError?: (error: Error) => void;
+}) {
+  const frame = useCurrentFrame();
+  const [sourceDuration, setSourceDuration] = useState<number>();
+  const Video = preview ? Html5Video : OffthreadVideo;
+  useEffect(() => {
+    if (!preview || scene.videoEnd !== undefined) return;
+    let active = true;
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      if (active && Number.isFinite(video.duration) && video.duration > 0) setSourceDuration(video.duration);
+    };
+    video.src = src;
+    video.load();
+    return () => {
+      active = false;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [preview, scene.videoEnd, src]);
+
+  const videoStart = scene.videoStart ?? 0;
+  const videoEnd = scene.videoEnd ?? sourceDuration ?? videoStart + scene.frames / FPS;
+  const videoSpeed = scene.videoSpeed ?? 1;
+  const trimFrames = Math.max(1, Math.ceil((videoEnd - videoStart) * FPS));
+  const playbackFrames = Math.max(1, Math.ceil(trimFrames / videoSpeed));
+  const video = (
+    <Video
+      muted
+      onError={onError}
+      src={src}
+      trimBefore={Math.round(videoStart * FPS)}
+      durationInFrames={trimFrames}
+      playbackRate={videoSpeed}
+      style={{width: '100%', height: '100%', objectFit: 'cover'}}
+    />
+  );
+  const playback = scene.videoPlayback ?? 'loop';
+  if (playback === 'loop' && playbackFrames < scene.frames)
+    return (
+      <Loop durationInFrames={playbackFrames} layout="none">
+        {video}
+      </Loop>
+    );
+  if (playback === 'freeze' && playbackFrames < scene.frames)
+    return (
+      <Freeze frame={playbackFrames - 1} active={frame >= playbackFrames}>
+        {video}
+      </Freeze>
+    );
+  return video;
+}
 
 function Slide({
   scene,
@@ -58,7 +124,6 @@ function Slide({
   const pushIn = index % 2 === 0;
   const scale = interpolate(progress, [0, 1], pushIn ? [1.05, 1.18] : [1.18, 1.05]);
   const translate = interpolate(progress, [0, 1], pushIn ? [-20, 12] : [20, -12]);
-  const Video = preview ? Html5Video : OffthreadVideo;
   return (
     <AbsoluteFill style={{backgroundColor: '#0b0d15', overflow: 'hidden'}}>
       {scene.diagram ? (
@@ -74,13 +139,7 @@ function Slide({
           <DiagramClip {...scene.diagram} />
         </div>
       ) : scene.video ? (
-        <Video
-          muted
-          loop={preview}
-          onError={onError}
-          src={asset(scene.video)}
-          style={{width: '100%', height: '100%', objectFit: 'cover'}}
-        />
+        <VideoVisual scene={scene} src={asset(scene.video)} preview={preview} onError={onError} />
       ) : (
         <AbsoluteFill style={{transform: `translateX(${translate}px) scale(${scale})`}}>
           {scene.image ? (

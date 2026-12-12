@@ -5,7 +5,7 @@ to implement them all in one change. Numbers below match the original idea list.
 Deliver independently useful milestones and keep the existing local-first
 workflow working throughout.
 
-**Current delivery scope: Phase 2 is complete.** Phase 3 and later remain planned.
+**Current delivery scope: Phase 3 is in progress.** Later phases remain planned.
 
 ## First milestone: subtitle delivery
 
@@ -241,6 +241,15 @@ an interruption; preserve this no-automatic-resubmit behavior.
 ## Phase 3: editing, branding, and output formats
 
 Depends on Phase 1's style persistence and Phase 2's invalidation rules.
+
+**Completed: #6, clip trimming and playback.** Scene video settings persist
+in/out points, speed, and loop-or-freeze behavior. Input duration is checked
+before the export project is saved; clip edits do not change narration duration,
+captions, or the project timeline. Preview and export share the Remotion video
+playback path, and the prepared project keeps the editable settings. Legacy clips
+retain their original full-scene behavior. Tests verify the exported frames use
+the selected segment, playback speed, looping, and the final frozen frame.
+The Snyk scan could not run because its tool and CLI are unavailable.
 
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

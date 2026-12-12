@@ -12,12 +12,12 @@ import {
   TextInput,
 } from '@mantine/core';
 import {ArrowDown, ArrowUp, AudioLines, Check, Film, Mic, MoreHorizontal, Trash2, Upload} from 'lucide-react';
-import {type Dispatch, lazy, type SetStateAction, Suspense, useRef, useState} from 'react';
+import {type Dispatch, lazy, type SetStateAction, Suspense, useEffect, useRef, useState} from 'react';
 import {errorMessage} from '../../src/errors.ts';
 import {defaultKokoroVoice, isKokoroVoice, kokoroVoices} from '../../src/kokoro-voices.ts';
 import {FPS, maxSceneFrames} from '../../src/project.ts';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
-import {audioDuration} from '../assets.ts';
+import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
 import {newRecording} from '../scene-state.ts';
 import {CaptionEditor} from './caption-editor.tsx';
@@ -99,6 +99,31 @@ function VisualField({
   const [consent, setConsent] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
+  const [clipDuration, setClipDuration] = useState<number>();
+  const patchRef = useRef(patch);
+  const videoEndRef = useRef(scene.videoEnd);
+  patchRef.current = patch;
+  videoEndRef.current = scene.videoEnd;
+
+  useEffect(() => {
+    setClipDuration(undefined);
+    if (scene.media?.kind !== 'video') return;
+    let active = true;
+    void assetBlob(scene.media)
+      .then(videoDuration)
+      .then((duration) => {
+        if (!active) return;
+        setClipDuration(duration);
+        if (videoEndRef.current === undefined) patchRef.current({videoEnd: duration});
+      })
+      .catch((problem: unknown) => {
+        if (active) setError(errorMessage(problem));
+      });
+    return () => {
+      active = false;
+    };
+  }, [scene.media, setError]);
+
   function choose(file?: File) {
     if (!file) return;
     const video = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
@@ -107,7 +132,13 @@ function VisualField({
       return;
     }
     setError('');
-    patch({media: {name: file.name, kind: video ? 'video' : 'image', source: file}});
+    patch({
+      media: {name: file.name, kind: video ? 'video' : 'image', source: file},
+      videoStart: undefined,
+      videoEnd: undefined,
+      videoSpeed: undefined,
+      videoPlayback: undefined,
+    });
   }
 
   return (
@@ -173,6 +204,79 @@ function VisualField({
           event.target.value = '';
         }}
       />
+      {scene.media?.kind === 'video' &&
+        (clipDuration === undefined ? (
+          <p className="modal-note" role="status">
+            Reading clip duration…
+          </p>
+        ) : (
+          <>
+            <div className="video-edit-points">
+              <NumberInput
+                label="Clip in point (seconds)"
+                min={0}
+                max={clipDuration}
+                step={0.01}
+                decimalScale={2}
+                hideControls
+                value={scene.videoStart ?? 0}
+                onChange={(value) => {
+                  if (
+                    typeof value === 'number' &&
+                    value >= 0 &&
+                    value < (scene.videoEnd ?? clipDuration) - 1 / FPS
+                  )
+                    patch({videoStart: value});
+                }}
+              />
+              <NumberInput
+                label="Clip out point (seconds)"
+                min={1 / FPS}
+                max={clipDuration}
+                step={0.01}
+                decimalScale={2}
+                hideControls
+                value={scene.videoEnd ?? clipDuration}
+                onChange={(value) => {
+                  if (
+                    typeof value === 'number' &&
+                    value <= clipDuration &&
+                    value > (scene.videoStart ?? 0) + 1 / FPS
+                  )
+                    patch({videoEnd: value});
+                }}
+              />
+            </div>
+            <Select
+              label="Clip speed"
+              data={[
+                {value: '0.5', label: '0.5×'},
+                {value: '0.75', label: '0.75×'},
+                {value: '1', label: '1×'},
+                {value: '1.25', label: '1.25×'},
+                {value: '1.5', label: '1.5×'},
+                {value: '2', label: '2×'},
+                {value: '3', label: '3×'},
+                {value: '4', label: '4×'},
+              ]}
+              value={String(scene.videoSpeed ?? 1)}
+              onChange={(value) => {
+                if (value) patch({videoSpeed: Number(value)});
+              }}
+            />
+            <Select
+              label="When the clip ends"
+              data={[
+                {value: 'loop', label: 'Loop to fill the scene'},
+                {value: 'freeze', label: 'Freeze on the last frame'},
+              ]}
+              value={scene.videoPlayback ?? 'loop'}
+              onChange={(value) => {
+                if (value === 'loop' || value === 'freeze') patch({videoPlayback: value});
+              }}
+            />
+          </>
+        ))}
       <Modal
         opened={dialog}
         onClose={() => {

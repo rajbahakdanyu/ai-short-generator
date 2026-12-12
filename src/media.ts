@@ -36,6 +36,7 @@ async function probe(input: string, kind: 'video' | 'image' | 'audio', limit = 1
   const duration = Number(data.format?.duration ?? stream.duration);
   if (kind !== 'image' && (!Number.isFinite(duration) || duration <= 0 || duration > limit))
     throw new Error(`${kind} duration must be between 0 and ${limit} seconds.`);
+  return duration;
 }
 
 export async function toWav(input: string, output: string, limit = 600, signal?: AbortSignal) {
@@ -124,6 +125,44 @@ export async function fitVideoToScene(input: string, output: string, frames: num
     ],
     signal,
   );
+}
+
+export async function normalizeVideo(input: string, output: string, signal?: AbortSignal) {
+  const duration = await probe(input, 'video', undefined, signal);
+  await run(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-nostdin',
+      '-y',
+      ...localMedia,
+      '-i',
+      input,
+      '-map',
+      '0:V:0',
+      '-an',
+      '-sn',
+      '-dn',
+      '-vf',
+      `fps=${FPS}:start_time=0,scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`,
+      '-t',
+      String(duration),
+      '-c:v',
+      'libx264',
+      '-preset',
+      'fast',
+      '-crf',
+      '18',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      output,
+    ],
+    signal,
+  );
+  return duration;
 }
 
 export async function normalizeSpeech(input: string, output: string, signal?: AbortSignal) {

@@ -12,6 +12,7 @@ import {
   sceneCaptions,
   sceneFrames,
   sceneMetadata,
+  videoPlaybackSchema,
 } from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
 import {idPattern} from './jobs.ts';
@@ -29,6 +30,10 @@ export const exportRequest = z.object({
         kind: z.enum(['image', 'video']),
         captions: sceneCaptions.optional(),
         frames: sceneFrames.optional(),
+        videoStart: z.number().min(0).max(120).optional(),
+        videoEnd: z.number().positive().max(120).optional(),
+        videoSpeed: z.number().min(0.25).max(4).optional(),
+        videoPlayback: videoPlaybackSchema.optional(),
       }),
     )
     .min(1)

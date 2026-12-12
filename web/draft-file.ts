@@ -29,6 +29,10 @@ const draftFile = z.object({
         sources: z.string().max(4000).optional(),
         imagePrompt: z.string().max(4000).optional(),
         kokoroVoice: kokoroVoiceSchema.optional(),
+        videoStart: z.number().min(0).max(120).optional(),
+        videoEnd: z.number().positive().max(120).optional(),
+        videoSpeed: z.number().min(0.25).max(4).optional(),
+        videoPlayback: z.enum(['loop', 'freeze']).optional(),
         seconds: z.number().positive().max(120).optional(),
         frames: sceneFrames.optional(),
         captions: z

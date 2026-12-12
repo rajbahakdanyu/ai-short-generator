@@ -11,6 +11,7 @@ import {generateClip} from '../src/providers/video.ts';
 import {importFolder} from '../web/project-import.ts';
 import {
   exportSceneTiming,
+  exportStoryboard,
   newRecording,
   patchSceneWithInvalidation,
   withPronunciations,
@@ -31,6 +32,83 @@ test('unversioned prepared projects preserve editable metadata when saved again'
   const input = {title: 'Demo', scenes: [scene], music: 'music.wav', musicVolume: 0.21};
   const prepared = projectSchema.parse(input);
   assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(prepared))), {...input, version: 1});
+});
+
+test('video trim and playback settings persist and reject invalid ranges', () => {
+  const video = {
+    ...scene,
+    image: undefined,
+    video: 'scene-1.mp4',
+    videoStart: 0.5,
+    videoEnd: 1.75,
+    videoSpeed: 1.5,
+    videoPlayback: 'freeze',
+  };
+  const project = projectSchema.parse({title: 'Demo', scenes: [video]});
+  assert.equal(project.scenes[0].videoStart, 0.5);
+  assert.equal(project.scenes[0].videoEnd, 1.75);
+  assert.equal(project.scenes[0].videoSpeed, 1.5);
+  assert.equal(project.scenes[0].videoPlayback, 'freeze');
+
+  const board = storyboardSchema.parse({
+    title: 'Demo',
+    scenes: [{...video, audio: undefined, frames: undefined, captions: undefined}],
+  });
+  assert.equal(board.scenes[0].videoPlayback, 'freeze');
+
+  for (const invalid of [
+    {...video, videoEnd: 0.51},
+    {...video, videoSpeed: 0.1},
+    {...scene, videoStart: 0.5},
+  ])
+    assert.equal(projectSchema.safeParse({title: 'Demo', scenes: [invalid]}).success, false);
+});
+
+test('video edit settings survive export requests and prepared project imports', async () => {
+  const settings = {videoStart: 0.5, videoEnd: 1.75, videoSpeed: 2, videoPlayback: 'freeze' as const};
+  const request = exportStoryboard({
+    title: 'Video edit',
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Opening',
+        narration: 'A clip.',
+        media: {kind: 'video', name: 'source.mp4', source: new Blob(['video'])},
+        ...settings,
+      },
+    ],
+  });
+  assert.deepEqual(
+    {
+      videoStart: request.scenes[0].videoStart,
+      videoEnd: request.scenes[0].videoEnd,
+      videoSpeed: request.scenes[0].videoSpeed,
+      videoPlayback: request.scenes[0].videoPlayback,
+    },
+    settings,
+  );
+
+  const manifest = {
+    title: 'Video edit',
+    scenes: [{...scene, image: undefined, video: 'scene-1.mp4', ...settings}],
+  };
+  const files = [
+    new File([JSON.stringify(manifest)], 'project.json'),
+    new File(['video'], 'scene-1.mp4'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.deepEqual(
+    {
+      videoStart: imported.scenes[0].videoStart,
+      videoEnd: imported.scenes[0].videoEnd,
+      videoSpeed: imported.scenes[0].videoSpeed,
+      videoPlayback: imported.scenes[0].videoPlayback,
+    },
+    settings,
+  );
 });
 
 test('legacy prepared-project and storyboard fixtures remain importable', async () => {

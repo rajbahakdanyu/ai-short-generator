@@ -69,3 +69,25 @@ export async function audioDuration(source: Blob) {
     await context.close();
   }
 }
+
+export async function videoDuration(source: Blob) {
+  const url = URL.createObjectURL(source);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      video.onloadedmetadata = () => {
+        if (Number.isFinite(video.duration) && video.duration > 0) resolve(video.duration);
+        else reject(new Error('The selected video has no valid duration.'));
+      };
+      video.onerror = () => reject(new Error('Could not read the selected video duration.'));
+      video.src = url;
+      video.load();
+    });
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}

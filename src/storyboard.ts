@@ -2,8 +2,15 @@ import {access, copyFile, readFile, rm, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defaultKokoroVoice, type KokoroVoice} from './kokoro-voices.ts';
-import {audioFrames, fitVideoToScene, normalizeSpeech, run, toJpeg} from './media.ts';
-import {narrationCaptions, narrationText, type Project, type Scene, storyboardSchema} from './project.ts';
+import {audioFrames, normalizeSpeech, normalizeVideo, run, toJpeg} from './media.ts';
+import {
+  FPS,
+  narrationCaptions,
+  narrationText,
+  type Project,
+  type Scene,
+  storyboardSchema,
+} from './project.ts';
 import {applyPronunciations} from './pronunciation.ts';
 
 export async function readStoryboard(path: string) {
@@ -123,7 +130,13 @@ export async function buildStoryboard(
       (timing?.voice ? timing.captions : undefined) ?? narrationCaptions(scene.narration, frames);
     if (scene.video !== undefined) {
       const video = `${id}.mp4`;
-      await fitVideoToScene(scene.video, join(assets, video), frames, signal);
+      const duration = await normalizeVideo(scene.video, join(assets, video), signal);
+      const videoStart = scene.videoStart ?? 0;
+      const videoEnd = scene.videoEnd ?? duration;
+      if (videoStart >= duration || videoEnd > duration + 1 / FPS)
+        throw new Error(
+          `Scene ${index + 1} clip trim is outside its ${duration.toFixed(2)} second duration.`,
+        );
       scenes.push({
         name: scene.name,
         sources: scene.sources,
@@ -131,6 +144,10 @@ export async function buildStoryboard(
         kokoroVoice: scene.kokoroVoice,
         imagePrompt: scene.imagePrompt,
         video,
+        videoStart,
+        videoEnd: Math.min(videoEnd, duration),
+        videoSpeed: scene.videoSpeed ?? 1,
+        videoPlayback: scene.videoPlayback ?? 'loop',
         audio,
         frames,
         captions,
