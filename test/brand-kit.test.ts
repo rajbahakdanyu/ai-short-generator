@@ -9,7 +9,7 @@ import {writeJson} from '../src/checkpoint.ts';
 import {normalizeLogo, run} from '../src/media.ts';
 import {renderShort} from '../src/render.ts';
 
-async function frameHash(path: string, seconds: number, output: string, crop = 'crop=100:100:490:910') {
+async function framePixels(path: string, seconds: number, output: string, crop = 'crop=100:100:490:910') {
   await run('ffmpeg', [
     '-v',
     'error',
@@ -28,8 +28,12 @@ async function frameHash(path: string, seconds: number, output: string, crop = '
     'rawvideo',
     output,
   ]);
+  return readFile(output);
+}
+
+async function frameHash(path: string, seconds: number, output: string, crop = 'crop=100:100:490:910') {
   return createHash('sha256')
-    .update(await readFile(output))
+    .update(await framePixels(path, seconds, output, crop))
     .digest('hex');
 }
 
@@ -186,20 +190,54 @@ test('brand cards, canvas ratios, and focal points render correctly', async () =
       join(assets, 'scene-1.jpg'),
     ]);
     await copyFile(join(assets, 'scene-1.jpg'), join(assets, 'scene-2.jpg'));
+    await copyFile(join(assets, 'scene-1.jpg'), join(assets, 'scene-3.jpg'));
     await copyFile(join(assets, 'scene-1.wav'), join(assets, 'scene-2.wav'));
+    await copyFile(join(assets, 'scene-1.wav'), join(assets, 'scene-3.wav'));
     for (const aspectRatio of ['portrait', 'square', 'landscape'] as const) {
       await writeJson(join(directory, 'project.json'), {
         title: project.title,
         aspectRatio,
         scenes: [
-          {...project.scenes[0], image: 'scene-1.jpg', audio: 'scene-1.wav', focalX: 0},
-          {...project.scenes[0], image: 'scene-2.jpg', audio: 'scene-2.wav', focalX: 100},
+          {
+            ...project.scenes[0],
+            image: 'scene-1.jpg',
+            audio: 'scene-1.wav',
+            focalX: 0,
+            motion: {mode: 'none'},
+          },
+          {
+            ...project.scenes[0],
+            image: 'scene-2.jpg',
+            audio: 'scene-2.wav',
+            focalX: 100,
+            motion: {mode: 'none'},
+          },
+          {
+            ...project.scenes[0],
+            image: 'scene-3.jpg',
+            audio: 'scene-3.wav',
+            motion: {
+              mode: 'custom',
+              start: {x: -10, y: 0, zoom: 1},
+              end: {x: 10, y: -5, zoom: 1.5},
+              intensity: 0.8,
+            },
+          },
         ],
       });
       const video = await renderShort(directory);
-      const leftFocal = await frameHash(video, 0.5, join(directory, `${aspectRatio}-left.rgb`));
+      const noMotionStart = await framePixels(video, 0.5, join(directory, `${aspectRatio}-still-start.rgb`));
+      const noMotionEnd = await framePixels(video, 2.5, join(directory, `${aspectRatio}-still-end.rgb`));
+      let difference = 0;
+      for (let index = 0; index < noMotionStart.length; index++)
+        difference += Math.abs(noMotionStart[index] - noMotionEnd[index]);
+      assert.ok(difference / noMotionStart.length < 5, `${aspectRatio} no-motion scene changed framing`);
+      const leftFocal = createHash('sha256').update(noMotionStart).digest('hex');
       const rightFocal = await frameHash(video, 3.5, join(directory, `${aspectRatio}-right.rgb`));
       assert.notEqual(leftFocal, rightFocal, `${aspectRatio} export ignored its focal point`);
+      const motionStart = await frameHash(video, 6.5, join(directory, `${aspectRatio}-motion-start.rgb`));
+      const motionEnd = await frameHash(video, 8.5, join(directory, `${aspectRatio}-motion-end.rgb`));
+      assert.notEqual(motionStart, motionEnd, `${aspectRatio} custom camera motion did not animate`);
     }
   } finally {
     await rm(directory, {recursive: true, force: true});

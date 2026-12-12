@@ -109,6 +109,20 @@ function VideoVisual({
   return video;
 }
 
+function visualTransform(scene: PlaybackScene, index: number, progress: number, animateByDefault: boolean) {
+  if (scene.motion?.mode === 'none') return 'none';
+  if (scene.motion?.mode === 'custom') {
+    const {start, end, intensity} = scene.motion;
+    const value = (from: number, to: number) => from + (to - from) * progress * intensity;
+    return `translate(${value(start.x, end.x)}%, ${value(start.y, end.y)}%) scale(${value(start.zoom, end.zoom)})`;
+  }
+  if (!animateByDefault) return undefined;
+  const pushIn = index % 2 === 0;
+  const scale = interpolate(progress, [0, 1], pushIn ? [1.05, 1.18] : [1.18, 1.05]);
+  const translate = interpolate(progress, [0, 1], pushIn ? [-20, 12] : [20, -12]);
+  return `translateX(${translate}px) scale(${scale})`;
+}
+
 function Slide({
   scene,
   index,
@@ -141,6 +155,7 @@ function Slide({
   const caption = scene.captions.find(({start, end}) => start <= frame / FPS && frame / FPS < end);
   const captionAge = caption ? Math.max(0, frame - caption.start * FPS) : 0;
   const captionRise = interpolate(captionAge, [0, 4], [10, 0], {extrapolateRight: 'clamp'});
+  const transform = visualTransform(scene, index, progress, !scene.video);
   const titleFrames =
     firstScene && branding?.titleCard?.enabled
       ? lastScene && branding.endCard?.enabled
@@ -153,9 +168,6 @@ function Slide({
         ? scene.frames - titleFrames
         : Math.min(scene.frames, FPS * 2)
       : 0;
-  const pushIn = index % 2 === 0;
-  const scale = interpolate(progress, [0, 1], pushIn ? [1.05, 1.18] : [1.18, 1.05]);
-  const translate = interpolate(progress, [0, 1], pushIn ? [-20, 12] : [20, -12]);
   return (
     <AbsoluteFill style={{backgroundColor: '#0b0d15', overflow: 'hidden'}}>
       {scene.diagram ? (
@@ -171,9 +183,11 @@ function Slide({
           <DiagramClip {...scene.diagram} />
         </div>
       ) : scene.video ? (
-        <VideoVisual scene={scene} src={asset(scene.video)} preview={preview} onError={onError} />
+        <AbsoluteFill style={{overflow: 'hidden', transform}}>
+          <VideoVisual scene={scene} src={asset(scene.video)} preview={preview} onError={onError} />
+        </AbsoluteFill>
       ) : (
-        <AbsoluteFill style={{transform: `translateX(${translate}px) scale(${scale})`}}>
+        <AbsoluteFill style={{transform}}>
           {scene.image ? (
             <Img
               src={asset(scene.image)}

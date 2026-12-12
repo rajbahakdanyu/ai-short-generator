@@ -219,7 +219,21 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
         captionStyle,
         audioMix,
         pronunciations,
-        scenes: [{...manifest.scenes[0], kind: 'image', frames: 36, focalX: 15, focalY: 82}],
+        scenes: [
+          {
+            ...manifest.scenes[0],
+            kind: 'image',
+            frames: 36,
+            focalX: 15,
+            focalY: 82,
+            motion: {
+              mode: 'custom',
+              start: {x: 0, y: 0, zoom: 1},
+              end: {x: 8, y: -3, zoom: 1.4},
+              intensity: 0.6,
+            },
+          },
+        ],
       }),
     );
     exportForm.set('visual-0', new Blob([image], {type: 'image/jpeg'}), 'scene.jpg');
@@ -239,6 +253,12 @@ test('Studio resumes paid jobs across a restart and only retries missing assets'
       frames: 36,
       focalX: 15,
       focalY: 82,
+      motion: {
+        mode: 'custom',
+        start: {x: 0, y: 0, zoom: 1},
+        end: {x: 8, y: -3, zoom: 1.4},
+        intensity: 0.6,
+      },
     });
     assert.equal(draft.aspectRatio, 'square');
     assert.equal(draft.musicVolume, 0.25);

@@ -6,6 +6,7 @@ import {localSettings} from '../src/local-settings.ts';
 import {localTopic} from '../src/local-topic.ts';
 import {paidBoardSchema} from '../src/paid.ts';
 import {
+  cameraMotionSchema,
   kokoroVoiceSchema,
   maxProjectFrames,
   maxScenes,
@@ -40,6 +41,7 @@ export const exportRequest = z.object({
         videoPlayback: videoPlaybackSchema.optional(),
         focalX: z.number().min(0).max(100).optional(),
         focalY: z.number().min(0).max(100).optional(),
+        motion: cameraMotionSchema.optional(),
       }),
     )
     .min(1)

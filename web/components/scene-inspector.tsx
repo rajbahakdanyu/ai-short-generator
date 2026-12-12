@@ -16,7 +16,7 @@ import {ArrowDown, ArrowUp, AudioLines, Check, Film, Mic, MoreHorizontal, Trash2
 import {type Dispatch, lazy, type SetStateAction, Suspense, useEffect, useRef, useState} from 'react';
 import {errorMessage} from '../../src/errors.ts';
 import {defaultKokoroVoice, isKokoroVoice, kokoroVoices} from '../../src/kokoro-voices.ts';
-import {FPS, maxSceneFrames} from '../../src/project.ts';
+import {type CameraMotion, FPS, maxSceneFrames} from '../../src/project.ts';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
 import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
@@ -25,6 +25,12 @@ import {CaptionEditor} from './caption-editor.tsx';
 import {Thumbnail} from './preview.tsx';
 
 const voiceOptions = Object.entries(kokoroVoices).map(([value, label]) => ({value, label}));
+const defaultCameraMotion: Extract<CameraMotion, {mode: 'custom'}> = {
+  mode: 'custom',
+  start: {x: 0, y: 0, zoom: 1.05},
+  end: {x: 0, y: 0, zoom: 1.18},
+  intensity: 1,
+};
 const ProviderFields = lazy(async () => ({
   default: (await import('../dialogs/provider-fields.tsx')).ProviderFields,
 }));
@@ -141,6 +147,7 @@ function VisualField({
       videoPlayback: undefined,
       focalX: undefined,
       focalY: undefined,
+      motion: undefined,
     });
   }
 
@@ -243,6 +250,90 @@ function VisualField({
               step={1}
               value={scene.focalY ?? 50}
               onChange={(focalY) => patch({focalY})}
+            />
+          </div>
+        </div>
+      )}
+      {scene.media && (
+        <Select
+          label="Camera motion"
+          description="Choose the per-scene pan and zoom behavior."
+          data={[
+            {value: 'automatic', label: 'Automatic'},
+            {value: 'none', label: 'No motion'},
+            {value: 'custom', label: 'Custom'},
+          ]}
+          value={scene.motion?.mode ?? 'automatic'}
+          onChange={(value) => {
+            if (value === 'automatic') patch({motion: undefined});
+            else if (value === 'none') patch({motion: {mode: 'none'}});
+            else if (value === 'custom') patch({motion: defaultCameraMotion});
+          }}
+        />
+      )}
+      {scene.motion?.mode === 'custom' && (
+        <div className="motion-edit-points">
+          {(['start', 'end'] as const).map((position) => {
+            const frame = scene.motion?.mode === 'custom' ? scene.motion[position] : undefined;
+            if (!frame) return null;
+            return (
+              <div key={position}>
+                <strong>{position === 'start' ? 'Start framing' : 'End framing'}</strong>
+                <span>Horizontal pan: {frame.x}%</span>
+                <Slider
+                  thumbLabel={`${position} horizontal pan`}
+                  thumbValueText={(value) => `${value}%`}
+                  min={-20}
+                  max={20}
+                  step={1}
+                  value={frame.x}
+                  onChange={(x) => {
+                    const motion = scene.motion?.mode === 'custom' ? scene.motion : defaultCameraMotion;
+                    patch({motion: {...motion, [position]: {...motion[position], x}}});
+                  }}
+                />
+                <span>Vertical pan: {frame.y}%</span>
+                <Slider
+                  thumbLabel={`${position} vertical pan`}
+                  thumbValueText={(value) => `${value}%`}
+                  min={-20}
+                  max={20}
+                  step={1}
+                  value={frame.y}
+                  onChange={(y) => {
+                    const motion = scene.motion?.mode === 'custom' ? scene.motion : defaultCameraMotion;
+                    patch({motion: {...motion, [position]: {...motion[position], y}}});
+                  }}
+                />
+                <span>Zoom: {Math.round(frame.zoom * 100)}%</span>
+                <Slider
+                  thumbLabel={`${position} zoom`}
+                  thumbValueText={(value) => `${value}%`}
+                  min={100}
+                  max={200}
+                  step={1}
+                  value={Math.round(frame.zoom * 100)}
+                  onChange={(zoom) => {
+                    const motion = scene.motion?.mode === 'custom' ? scene.motion : defaultCameraMotion;
+                    patch({motion: {...motion, [position]: {...motion[position], zoom: zoom / 100}}});
+                  }}
+                />
+              </div>
+            );
+          })}
+          <div>
+            <span>Motion intensity: {Math.round(scene.motion.intensity * 100)}%</span>
+            <Slider
+              thumbLabel="Motion intensity"
+              thumbValueText={(value) => `${value}%`}
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(scene.motion.intensity * 100)}
+              onChange={(intensity) => {
+                const motion = scene.motion?.mode === 'custom' ? scene.motion : defaultCameraMotion;
+                patch({motion: {...motion, intensity: intensity / 100}});
+              }}
             />
           </div>
         </div>

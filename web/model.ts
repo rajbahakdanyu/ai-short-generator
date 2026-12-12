@@ -2,7 +2,7 @@ import type {AudioMix} from '../src/audio-mix.ts';
 import type {ProjectBranding} from '../src/branding.ts';
 import type {CaptionStyle} from '../src/caption-style.ts';
 import type {KokoroVoice} from '../src/kokoro-voices.ts';
-import type {Scene} from '../src/project.ts';
+import type {CameraMotion, Scene} from '../src/project.ts';
 import type {Pronunciation} from '../src/pronunciation.ts';
 import type {PaidSelection} from '../src/providers/catalog.ts';
 import type {AspectRatio} from '../src/scene-layout.ts';
@@ -26,6 +26,7 @@ export type DraftScene = {
   videoPlayback?: 'loop' | 'freeze';
   focalX?: number;
   focalY?: number;
+  motion?: CameraMotion;
   sources?: string;
   voiceOutdated?: boolean;
   captions?: Scene['captions'];

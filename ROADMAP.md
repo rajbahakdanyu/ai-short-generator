@@ -285,6 +285,12 @@ crop. Schema/import/export tests cover valid and invalid ranges; rendered
 fixtures verify that changing the focal point preserves different subjects at
 portrait, square, and landscape ratios.
 
+**Completed: #8, pan-and-zoom editing.** Each scene can keep the legacy
+automatic movement, disable motion, or save custom start/end pan and zoom with
+an intensity setting. The same frame-based transform drives preview and export,
+and validated settings survive project/storyboard imports and export requests.
+Rendered tests cover custom and no-motion behavior at all three output ratios.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |

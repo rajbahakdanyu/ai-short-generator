@@ -283,6 +283,58 @@ test('scene focal points persist through exports and reject invalid framing', as
   assert.deepEqual({focalX: imported.scenes[0].focalX, focalY: imported.scenes[0].focalY}, focalPoint);
 });
 
+test('camera motion persists per scene and validates custom and no-motion settings', async () => {
+  const motion = {
+    mode: 'custom' as const,
+    start: {x: -8, y: 4, zoom: 1.05},
+    end: {x: 12, y: -6, zoom: 1.4},
+    intensity: 0.65,
+  };
+  const project = projectSchema.parse({title: 'Motion', scenes: [{...scene, motion}]});
+  assert.deepEqual(project.scenes[0].motion, motion);
+  assert.deepEqual(
+    projectSchema.parse({title: 'Motion', scenes: [{...scene, motion: {mode: 'none'}}]}).scenes[0].motion,
+    {mode: 'none'},
+  );
+  assert.equal(
+    projectSchema.safeParse({
+      title: 'Motion',
+      scenes: [{...scene, motion: {...motion, end: {...motion.end, zoom: 2.1}}}],
+    }).success,
+    false,
+  );
+  assert.equal(
+    projectSchema.safeParse({
+      title: 'Motion',
+      scenes: [{...scene, image: undefined, motion}],
+    }).success,
+    false,
+  );
+
+  const exported = exportStoryboard({
+    title: 'Motion',
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Opening',
+        narration: 'Moving scene.',
+        media: {kind: 'image', name: 'scene.jpg', source: new Blob(['image'])},
+        motion,
+      },
+    ],
+  });
+  assert.deepEqual(exported.scenes[0].motion, motion);
+  const files = [
+    new File([JSON.stringify({title: 'Motion', scenes: [{...scene, motion}]})], 'project.json'),
+    new File(['image'], 'scene-1.jpg'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.deepEqual(imported.scenes[0].motion, motion);
+});
+
 test('legacy prepared-project and storyboard fixtures remain importable', async () => {
   const project = JSON.parse(
     await readFile(new URL('./fixtures/unversioned-project.json', import.meta.url), 'utf8'),

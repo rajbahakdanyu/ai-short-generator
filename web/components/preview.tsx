@@ -183,6 +183,7 @@ export function Preview({
       videoPlayback: scene.videoPlayback,
       focalX: scene.focalX,
       focalY: scene.focalY,
+      motion: scene.motion,
       audio: mixingEnabled || scene.voiceOutdated ? undefined : urlFor(scene.voice),
       image: scene.media?.kind === 'image' ? urlFor(scene.media) : undefined,
       video: scene.media?.kind === 'video' ? urlFor(scene.media) : undefined,

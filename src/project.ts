@@ -51,17 +51,41 @@ const videoSettings = {
   videoSpeed: z.number().min(0.25).max(4).optional(),
   videoPlayback: videoPlaybackSchema.optional(),
 };
+const motionPointSchema = z.object({
+  x: z.number().min(-20).max(20),
+  y: z.number().min(-20).max(20),
+  zoom: z.number().min(1).max(2),
+});
+export const cameraMotionSchema = z.discriminatedUnion('mode', [
+  z.object({mode: z.literal('none')}),
+  z.object({
+    mode: z.literal('custom'),
+    start: motionPointSchema,
+    end: motionPointSchema,
+    intensity: z.number().min(0).max(1),
+  }),
+]);
+export type CameraMotion = z.infer<typeof cameraMotionSchema>;
 const sceneFraming = {
   focalX: z.number().min(0).max(100).optional(),
   focalY: z.number().min(0).max(100).optional(),
+  motion: cameraMotionSchema.optional(),
 };
 
 function validateSceneFraming(
-  scene: {image?: string; video?: string; focalX?: number; focalY?: number},
+  scene: {
+    image?: string;
+    video?: string;
+    focalX?: number;
+    focalY?: number;
+    motion?: CameraMotion;
+  },
   ctx: z.RefinementCtx,
 ) {
   if (!scene.image && !scene.video && (scene.focalX !== undefined || scene.focalY !== undefined))
     ctx.addIssue({code: 'custom', path: ['focalX'], message: 'A focal point requires a visual.'});
+  if (!scene.image && !scene.video && scene.motion)
+    ctx.addIssue({code: 'custom', path: ['motion'], message: 'Camera motion requires a visual.'});
 }
 
 function validateVideoSettings(

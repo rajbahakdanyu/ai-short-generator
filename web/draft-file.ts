@@ -2,7 +2,14 @@ import {z} from 'zod';
 import {audioMixSchema} from '../src/audio-mix.ts';
 import {exportBrandingSchema} from '../src/branding.ts';
 import {captionStyleSchema} from '../src/caption-style.ts';
-import {kokoroVoiceSchema, maxCaptions, maxScenes, projectVersion, sceneFrames} from '../src/project.ts';
+import {
+  cameraMotionSchema,
+  kokoroVoiceSchema,
+  maxCaptions,
+  maxScenes,
+  projectVersion,
+  sceneFrames,
+} from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
 import {aspectRatioSchema, defaultAspectRatio} from '../src/scene-layout.ts';
 import {assetBlob} from './assets.ts';
@@ -40,6 +47,7 @@ const draftFile = z.object({
         videoPlayback: z.enum(['loop', 'freeze']).optional(),
         focalX: z.number().min(0).max(100).optional(),
         focalY: z.number().min(0).max(100).optional(),
+        motion: cameraMotionSchema.optional(),
         seconds: z.number().positive().max(120).optional(),
         frames: sceneFrames.optional(),
         captions: z

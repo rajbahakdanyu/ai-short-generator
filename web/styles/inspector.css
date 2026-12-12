@@ -107,6 +107,21 @@
   color: var(--muted);
   font-size: 10px;
 }
+.motion-edit-points {
+  display: grid;
+  gap: 12px;
+}
+.motion-edit-points > :where(div) {
+  display: grid;
+  gap: 4px;
+}
+.motion-edit-points > :where(div) > :where(strong) {
+  font-size: 11px;
+}
+.motion-edit-points > :where(div) > :where(span) {
+  color: var(--muted);
+  font-size: 10px;
+}
 .narration-actions {
   margin-top: 8px;
   display: flex;
