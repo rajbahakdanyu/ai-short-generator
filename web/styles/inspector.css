@@ -130,6 +130,29 @@
   color: var(--muted);
   font-size: 10px;
 }
+.visual-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.visual-candidates > :where(figure) {
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.visual-candidates :where(img) {
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+}
+.visual-candidates :where(figcaption) {
+  display: grid;
+  gap: 8px;
+}
 .narration-actions {
   margin-top: 8px;
   display: flex;

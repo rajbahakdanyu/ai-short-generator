@@ -333,7 +333,9 @@ exporter. Font and artwork redistribution must respect their licences.
 ## Phase 4: storytelling and reusable visuals
 
 Depends on storyboard review, Phase 2 scene versions, and spending controls for
-paid variants. #37's ledger should precede paid multi-candidate generation.
+paid variants. One-off scene comparisons are capped and require explicit
+request-count and billing disclosure; #37's ledger should precede paid batch or
+unattended multi-candidate generation.
 
 **Completed: #12, editable story structures.** Local and paid topic planning
 offer question-to-explanation, myth-to-evidence, example-to-lesson, and
@@ -382,17 +384,24 @@ through local JPEG normalization, discards the temporary upload, and does not
 save references in projects. Other provider integrations and automatic price
 estimates are not included.
 
-| Idea | Work                        | Completion criteria                                                                                                                   |
-| ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                      |
-| #12  | Story structure templates   | Templates define editable beat structures, not rigid finished scripts; user content survives switching or cancelling.                 |
-| #13  | Duration budgeting          | Planned scene budgets are compared with measured speech duration; shortening or extending requires an explicit action.                |
-| #14  | Selected-text rewrites      | Rewrites affect only selected text, support comparison/undo, and do not silently overwrite subsequent edits.                          |
-| #15  | Source-to-storyboard        | Pasted sources persist with each scene's review status; edits reset it. No URL fetching.                                              |
-| #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                |
-| #18  | Reference images            | Gemini image models accept one bounded user reference; upload, privacy, rights, and billing limits are disclosed before consent.      |
-| #19  | Visual candidate comparison | Users approve the number/cost of candidates and choose one without losing previous assets; rejected candidates have a cleanup policy. |
-| #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.         |
+**Completed: #19, visual candidate comparison.** Image regeneration asks users
+to approve two or three sequential provider requests, states that Studio cannot
+estimate provider-specific prices, and preserves the existing scene image while
+they compare results. Choosing a candidate applies only that image; closing the
+comparison keeps the original and releases unselected object URLs. Clip
+regeneration remains a single request.
+
+| Idea | Work                        | Completion criteria                                                                                                                               |
+| ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                  |
+| #12  | Story structure templates   | Templates define editable beat structures, not rigid finished scripts; user content survives switching or cancelling.                             |
+| #13  | Duration budgeting          | Planned scene budgets are compared with measured speech duration; shortening or extending requires an explicit action.                            |
+| #14  | Selected-text rewrites      | Rewrites affect only selected text, support comparison/undo, and do not silently overwrite subsequent edits.                                      |
+| #15  | Source-to-storyboard        | Pasted sources persist with each scene's review status; edits reset it. No URL fetching.                                                          |
+| #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                            |
+| #18  | Reference images            | Gemini image models accept one bounded user reference; upload, privacy, rights, and billing limits are disclosed before consent.                  |
+| #19  | Visual candidate comparison | Users approve a capped request count, see billing uncertainty, choose a candidate without losing the original, and discard unselected candidates. |
+| #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.                     |
 
 Source support does not imply automated fact verification. Build a review aid,
 not an unsupported truth or plagiarism score.

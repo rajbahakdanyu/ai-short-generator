@@ -693,6 +693,10 @@ test('scene reference images are normalized locally and sent only to supported i
     providerCalls++;
     received = JSON.parse(Buffer.concat(chunks).toString());
     res.setHeader('Content-Type', 'application/json');
+    if (providerCalls === 4) {
+      res.statusCode = 503;
+      return res.end(JSON.stringify({error: 'Temporary provider failure.'}));
+    }
     res.end(
       JSON.stringify({
         candidates: [
@@ -723,6 +727,7 @@ test('scene reference images are normalized locally and sent only to supported i
       JSON.stringify({
         consent: true,
         kind: 'image',
+        candidateCount: 2,
         prompt: 'A new scene visual.',
         selection: {
           provider: 'google',
@@ -738,16 +743,48 @@ test('scene reference images are normalized locally and sent only to supported i
       headers: {'X-Short-Studio': '1'},
       body: form,
     });
-    const responseBytes = Buffer.from(await response.arrayBuffer());
-    assert.equal(response.status, 200, responseBytes.toString());
-    assert.deepEqual(responseBytes, referenceImage);
-    assert.equal(providerCalls, 1);
+    const result: {candidates: {mimeType: string; data: string}[]; warning?: string} = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(result.candidates.length, 2);
+    assert.deepEqual(Buffer.from(result.candidates[0].data, 'base64'), referenceImage);
+    assert.equal(result.candidates[0].mimeType, 'image/jpeg');
+    assert.equal(providerCalls, 2);
     assert.ok(received?.contents[0]?.parts[0]?.text?.startsWith('A new scene visual.'));
     assert.equal(received?.contents[0]?.parts[1]?.inlineData?.mimeType, 'image/jpeg');
     const normalized = Buffer.from(received?.contents[0]?.parts[1]?.inlineData?.data ?? '', 'base64');
     assert.ok(normalized.length > 0);
     assert.notDeepEqual(normalized, referenceImage);
     assert.ok(!normalized.includes(Buffer.from('PrivateFixtureGPS')));
+
+    await setTimeout(100);
+    const partial = new FormData();
+    partial.set(
+      'request',
+      JSON.stringify({
+        consent: true,
+        kind: 'image',
+        candidateCount: 2,
+        prompt: 'A new scene visual.',
+        selection: {
+          provider: 'google',
+          model: 'gemini-2.5-flash-image',
+          apiKey: 'fixture-key',
+          baseUrl: serverAddress(provider),
+        },
+      }),
+    );
+    partial.set('referenceImage', new Blob([referenceWithMetadata], {type: 'image/jpeg'}), 'reference.jpg');
+    const partialResponse = await fetch(`${base}/scene-visual`, {
+      method: 'POST',
+      headers: {'X-Short-Studio': '1'},
+      body: partial,
+    });
+    const partialResult: {candidates: {mimeType: string; data: string}[]; warning?: string} =
+      await partialResponse.json();
+    assert.equal(partialResponse.status, 200);
+    assert.equal(partialResult.candidates.length, 1);
+    assert.match(partialResult.warning ?? '', /Generated 1 of 2 candidates/);
+    assert.equal(providerCalls, 4);
 
     await setTimeout(100);
     const unsupported = new FormData();
@@ -777,7 +814,19 @@ test('scene reference images are normalized locally and sent only to supported i
     });
     assert.equal(rejected.status, 400);
     assert.match((await rejected.json()).error, /Google Gemini image-generation model/);
-    assert.equal(providerCalls, 1);
+    assert.equal(providerCalls, 4);
+
+    const invalidCount = await fetch(`${base}/scene-visual`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        consent: true,
+        kind: 'image',
+        candidateCount: 4,
+        prompt: 'A new scene visual.',
+      }),
+    });
+    assert.equal(invalidCount.status, 400);
   } finally {
     await studio?.close();
     provider.closeAllConnections();

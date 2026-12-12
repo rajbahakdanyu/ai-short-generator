@@ -255,6 +255,14 @@ function referenceImageMimeType(image: Buffer) {
   throw new Error('Reference image must be a PNG, JPEG, or WebP file.');
 }
 
+function generatedImageMimeType(image: Buffer) {
+  if (image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+  if (image.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return 'image/jpeg';
+  if (image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP')
+    return 'image/webp';
+  throw new Error('The image provider returned an unsupported image format.');
+}
+
 async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) {
   let upload: Upload | undefined;
   let directory: string | undefined;
@@ -264,7 +272,8 @@ async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) 
   try {
     const visual = await readSceneVisualRequest(req);
     upload = visual.upload;
-    const {kind, prompt, sharedArtDirection, artDirectionOverride, selection, videoKey} = visual.input;
+    const {kind, candidateCount, prompt, sharedArtDirection, artDirectionOverride, selection, videoKey} =
+      visual.input;
     const visualPrompt = visualGenerationPrompt({
       imagePrompt: prompt,
       sharedArtDirection,
@@ -282,19 +291,27 @@ async function regenerateSceneVisual(req: IncomingMessage, res: ServerResponse) 
         await normalizeReferenceImage(visual.referencePath, normalized, controller.signal);
         reference = {data: await readFile(normalized), mimeType: 'image/jpeg'};
       }
-      const image = await generateImage({...config, signal: controller.signal}, visualPrompt, reference);
+      const candidates: {mimeType: string; data: string}[] = [];
+      let warning: string | undefined;
+      for (let index = 0; index < candidateCount; index++) {
+        try {
+          const image = await generateImage({...config, signal: controller.signal}, visualPrompt, reference);
+          const mimeType = generatedImageMimeType(image);
+          controller.signal.throwIfAborted();
+          if (candidateCount === 1) {
+            res.writeHead(200, {'Content-Type': mimeType, 'Cache-Control': 'no-store'});
+            res.end(image);
+            return;
+          }
+          candidates.push({mimeType, data: image.toString('base64')});
+        } catch (problem) {
+          if (controller.signal.aborted || candidates.length === 0) throw problem;
+          warning = `Generated ${candidates.length} of ${candidateCount} candidates. ${errorMessage(problem)}`;
+          break;
+        }
+      }
       controller.signal.throwIfAborted();
-      const contentType = image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-        ? 'image/png'
-        : image.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
-          ? 'image/jpeg'
-          : image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP'
-            ? 'image/webp'
-            : 'application/octet-stream';
-      if (contentType === 'application/octet-stream')
-        throw new Error('The image provider returned an unsupported image format.');
-      res.writeHead(200, {'Content-Type': contentType, 'Cache-Control': 'no-store'});
-      res.end(image);
+      json(res, 200, {candidates, warning});
       return;
     }
     if (visual.referencePath) throw new Error('Reference images are only supported for image generation.');

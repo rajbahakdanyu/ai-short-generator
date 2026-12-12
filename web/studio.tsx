@@ -56,6 +56,28 @@ const BrandKitDialog = lazy(async () => ({
   default: (await import('./dialogs/brand-kit-dialog.tsx')).BrandKitDialog,
 }));
 
+function visualInputMatches(
+  current: DraftScene | undefined,
+  original: DraftScene,
+  sharedArtDirection: string | undefined,
+  currentArtDirection: string | undefined,
+) {
+  return (
+    !!current &&
+    current.media === original.media &&
+    current.imagePrompt === original.imagePrompt &&
+    current.artDirectionOverride === original.artDirectionOverride &&
+    current.videoStart === original.videoStart &&
+    current.videoEnd === original.videoEnd &&
+    current.videoSpeed === original.videoSpeed &&
+    current.videoPlayback === original.videoPlayback &&
+    current.focalX === original.focalX &&
+    current.focalY === original.focalY &&
+    current.motion === original.motion &&
+    currentArtDirection === sharedArtDirection
+  );
+}
+
 export function Studio() {
   const {draft, setDraft, hydrated, saveError, canUndo, canRedo, undo, redo} = useDraft();
   const [selectedId, setSelectedId] = useState(sampleDraft.scenes[0].id);
@@ -188,8 +210,9 @@ export function Studio() {
     videoKey: string,
     signal: AbortSignal,
     referenceImage?: File,
-  ) {
-    if (!original.media || !original.imagePrompt?.trim()) return false;
+    candidateCount = 1,
+  ): Promise<Blob[]> {
+    if (!original.media || !original.imagePrompt?.trim()) return [];
     const sharedArtDirection = draftRef.current.artDirection;
     setVisualScene(original.id);
     setError('');
@@ -197,6 +220,7 @@ export function Studio() {
       const request = {
         consent: true,
         kind: original.media.kind,
+        candidateCount,
         prompt: original.imagePrompt,
         sharedArtDirection,
         artDirectionOverride: original.artDirectionOverride,
@@ -211,48 +235,69 @@ export function Studio() {
         body = form;
       }
       const response = await post('scene-visual', body, signal);
-      const blob = await response.blob();
+      let blobs: Blob[];
+      if (original.media.kind === 'image' && candidateCount > 1) {
+        const result: {
+          candidates: {mimeType: string; data: string}[];
+          warning?: string;
+        } = await response.json();
+        if (!Array.isArray(result.candidates) || result.candidates.length === 0)
+          throw new Error('The image provider returned no candidates.');
+        if (result.warning) report(new Error(result.warning));
+        blobs = result.candidates.map(({mimeType, data}) => {
+          if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType))
+            throw new Error('The image provider returned an unsupported image format.');
+          const encoded = atob(data);
+          const bytes = new Uint8Array(encoded.length);
+          for (let index = 0; index < encoded.length; index++) bytes[index] = encoded.charCodeAt(index);
+          return new Blob([bytes.buffer], {type: mimeType});
+        });
+      } else {
+        blobs = [await response.blob()];
+      }
       const current = draftRef.current.scenes.find((item) => item.id === original.id);
-      if (
-        !current ||
-        current.media !== original.media ||
-        current.imagePrompt !== original.imagePrompt ||
-        current.artDirectionOverride !== original.artDirectionOverride ||
-        draftRef.current.artDirection !== sharedArtDirection
-      )
+      if (!visualInputMatches(current, original, sharedArtDirection, draftRef.current.artDirection))
         throw new Error('The scene changed during regeneration. The generated visual was not applied.');
-      const currentIndex = draftRef.current.scenes.findIndex((item) => item.id === original.id);
-      const extension =
-        original.media.kind === 'video'
-          ? 'mp4'
-          : blob.type === 'image/jpeg'
-            ? 'jpg'
-            : blob.type === 'image/webp'
-              ? 'webp'
-              : 'png';
-      const replacement: Asset = {
-        kind: original.media.kind,
-        name: `scene-${currentIndex + 1}-regenerated.${extension}`,
-        source: blob,
-      };
-      setDraft((currentDraft: Draft) => ({
-        ...currentDraft,
-        scenes: currentDraft.scenes.map((item) =>
-          item.id === original.id &&
-          item.media === original.media &&
-          item.imagePrompt === original.imagePrompt &&
-          item.artDirectionOverride === original.artDirectionOverride
-            ? {...item, ...newVisual(replacement)}
-            : item,
-        ),
-      }));
-      return true;
+      return blobs;
     } catch (problem) {
       if (!(problem instanceof DOMException && problem.name === 'AbortError')) report(problem);
-      return false;
+      return [];
     } finally {
       setVisualScene(undefined);
     }
+  }
+
+  function applyVisualCandidate(original: DraftScene, sharedArtDirection: string | undefined, blob: Blob) {
+    if (!original.media) return false;
+    const currentDraft = draftRef.current;
+    const current = currentDraft.scenes.find((item) => item.id === original.id);
+    if (!visualInputMatches(current, original, sharedArtDirection, currentDraft.artDirection)) {
+      report(new Error('The scene changed during regeneration. The generated visual was not applied.'));
+      return false;
+    }
+    const currentIndex = currentDraft.scenes.findIndex((item) => item.id === original.id);
+    const extension =
+      original.media.kind === 'video'
+        ? 'mp4'
+        : blob.type === 'image/jpeg'
+          ? 'jpg'
+          : blob.type === 'image/webp'
+            ? 'webp'
+            : 'png';
+    const replacement: Asset = {
+      kind: original.media.kind,
+      name: `scene-${currentIndex + 1}-regenerated.${extension}`,
+      source: blob,
+    };
+    setDraft((draft: Draft) => ({
+      ...draft,
+      scenes: draft.scenes.map((item) =>
+        item.id === original.id && visualInputMatches(item, original, sharedArtDirection, draft.artDirection)
+          ? {...item, ...newVisual(replacement)}
+          : item,
+      ),
+    }));
+    return true;
   }
 
   async function exportVideo() {
@@ -392,6 +437,7 @@ export function Studio() {
             scene={scene}
             index={index}
             total={draft.scenes.length}
+            sharedArtDirection={draft.artDirection}
             scriptModel={local.settings.scriptModel}
             hasSourceMaterial={!!draft.sourceMaterial?.trim()}
             patchScene={patchScene}
@@ -405,6 +451,7 @@ export function Studio() {
             imageSelection={paidSelection}
             setImageSelection={setPaidSelection}
             regenerateVisual={regenerateVisual}
+            applyVisualCandidate={applyVisualCandidate}
             visualBusy={busy}
             visualLoading={visualScene === scene.id}
             restoreScene={restoreSceneVersion}

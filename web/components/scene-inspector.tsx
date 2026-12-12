@@ -80,15 +80,18 @@ function SceneActions({
 
 function VisualField({
   scene,
+  sharedArtDirection,
   patch,
   setError,
   selection,
   setSelection,
   regenerate,
+  applyCandidate,
   busy,
   loading,
 }: {
   scene: DraftScene;
+  sharedArtDirection?: string;
   patch: (patch: Partial<DraftScene>) => void;
   setError: (message: string) => void;
   selection: PaidSelection;
@@ -99,7 +102,9 @@ function VisualField({
     videoKey: string,
     signal: AbortSignal,
     referenceImage?: File,
-  ) => Promise<boolean>;
+    candidateCount?: number,
+  ) => Promise<Blob[]>;
+  applyCandidate: (scene: DraftScene, sharedArtDirection: string | undefined, image: Blob) => boolean;
   busy: boolean;
   loading: boolean;
 }) {
@@ -111,12 +116,25 @@ function VisualField({
   const referencePicker = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
   const [referenceImage, setReferenceImage] = useState<File>();
+  const [candidateCount, setCandidateCount] = useState(2);
+  const [candidateSet, setCandidateSet] = useState<{
+    scene: DraftScene;
+    sharedArtDirection?: string;
+    candidates: {blob: Blob; url: string}[];
+  }>();
   const [clipDuration, setClipDuration] = useState<number>();
   const patchRef = useRef(patch);
   const videoEndRef = useRef(scene.videoEnd);
   patchRef.current = patch;
   videoEndRef.current = scene.videoEnd;
   const referenceSupported = supportsImageReference(selection.image?.provider, selection.image?.model);
+
+  useEffect(() => {
+    const urls = candidateSet?.candidates.map(({url}) => url) ?? [];
+    return () => {
+      for (const url of urls) URL.revokeObjectURL(url);
+    };
+  }, [candidateSet]);
 
   useEffect(() => {
     setClipDuration(undefined);
@@ -169,6 +187,14 @@ function VisualField({
     setError('');
   }
 
+  function closeDialog() {
+    request.current?.abort();
+    setDialog(false);
+    setConsent(false);
+    setReferenceImage(undefined);
+    setCandidateSet(undefined);
+  }
+
   return (
     <div className="field-block">
       <div className="field-title">
@@ -188,6 +214,7 @@ function VisualField({
               onClick={() => {
                 setConsent(false);
                 setReferenceImage(undefined);
+                setCandidateSet(undefined);
                 setDialog(true);
               }}
             >
@@ -479,15 +506,39 @@ function VisualField({
         ))}
       <Modal
         opened={dialog}
-        onClose={() => {
-          request.current?.abort();
-          setDialog(false);
-          setConsent(false);
-          setReferenceImage(undefined);
-        }}
+        onClose={closeDialog}
         title={`Regenerate scene ${scene.media?.kind ?? 'visual'}`}
       >
-        {scene.media && (
+        {candidateSet ? (
+          <>
+            <p>
+              Compare the generated options below. Your current scene visual stays unchanged unless you choose
+              an option.
+            </p>
+            <div className="visual-candidates">
+              {candidateSet.candidates.map((candidate, index) => (
+                <figure key={candidate.url}>
+                  <img src={candidate.url} alt={`Generated visual candidate ${index + 1}`} />
+                  <figcaption>
+                    <strong>Candidate {index + 1}</strong>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        applyCandidate(candidateSet.scene, candidateSet.sharedArtDirection, candidate.blob);
+                        closeDialog();
+                      }}
+                    >
+                      Use this visual
+                    </Button>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <Button mt="md" variant="default" onClick={closeDialog}>
+              Keep current visual
+            </Button>
+          </>
+        ) : scene.media ? (
           <form
             onSubmit={async (event) => {
               event.preventDefault();
@@ -495,10 +546,26 @@ function VisualField({
                 return;
               request.current = new AbortController();
               try {
-                if (await regenerate(scene, selection, videoKey, request.current.signal, referenceImage)) {
-                  setDialog(false);
-                  setConsent(false);
-                  setReferenceImage(undefined);
+                const mediaKind = scene.media?.kind;
+                if (!mediaKind) return;
+                const count = mediaKind === 'image' ? candidateCount : 1;
+                const generated = await regenerate(
+                  scene,
+                  selection,
+                  videoKey,
+                  request.current.signal,
+                  referenceImage,
+                  count,
+                );
+                if (mediaKind === 'video' && generated[0]) {
+                  applyCandidate(scene, sharedArtDirection, generated[0]);
+                  closeDialog();
+                } else if (generated.length) {
+                  setCandidateSet({
+                    scene,
+                    sharedArtDirection,
+                    candidates: generated.map((blob) => ({blob, url: URL.createObjectURL(blob)})),
+                  });
                 }
               } finally {
                 request.current = undefined;
@@ -516,6 +583,25 @@ function VisualField({
                   }}
                 />
               </Suspense>
+            )}
+            {scene.media.kind === 'image' && (
+              <NumberInput
+                mt="md"
+                label="Number of image candidates"
+                description="Each candidate is a separate provider image request."
+                min={2}
+                max={3}
+                step={1}
+                allowDecimal={false}
+                allowNegative={false}
+                value={candidateCount}
+                onChange={(value) => {
+                  if (typeof value === 'number' && value >= 2 && value <= 3) {
+                    setCandidateCount(value);
+                    setConsent(false);
+                  }
+                }}
+              />
             )}
             {scene.media.kind === 'image' && (
               <div className="field-block">
@@ -583,17 +669,21 @@ function VisualField({
               {referenceImage
                 ? 'The prompt and reference image will be sent to the configured Google Gemini endpoint after you approve.'
                 : 'The current visual prompt will be sent to the selected provider.'}{' '}
-              {referenceImage
-                ? 'One image is generated per request.'
-                : 'One image or clip is generated per request.'}{' '}
+              {scene.media?.kind === 'image'
+                ? `${candidateCount} separate image requests will be made sequentially.`
+                : 'One clip request will be made.'}{' '}
               Provider billing applies. Studio does not estimate provider-specific image prices; check the
-              selected provider’s rates before approving. The existing visual stays in the scene unless
-              replacement generation succeeds. Canceling may not prevent billing after the provider accepts
-              the request.
+              selected provider’s rates before approving. The existing visual remains in place while you
+              compare results; it changes only if you choose a candidate. Canceling may not prevent billing
+              after the provider accepts the request.
             </Alert>
             <Checkbox
               mt="md"
-              label="I approve this provider request and any resulting charge."
+              label={
+                scene.media?.kind === 'image'
+                  ? `I approve ${candidateCount} provider image requests and any resulting charges.`
+                  : 'I approve this provider request and any resulting charge.'
+              }
               checked={consent}
               onChange={(event) => setConsent(event.currentTarget.checked)}
             />
@@ -603,10 +693,12 @@ function VisualField({
               loading={loading}
               disabled={!consent || !scene.imagePrompt?.trim() || busy}
             >
-              Generate replacement
+              {scene.media?.kind === 'image'
+                ? `Generate ${candidateCount} candidates`
+                : 'Generate replacement'}
             </Button>
           </form>
-        )}
+        ) : null}
       </Modal>
     </div>
   );
@@ -616,6 +708,7 @@ export function SceneInspector({
   scene,
   index,
   total,
+  sharedArtDirection,
   scriptModel,
   hasSourceMaterial,
   patchScene,
@@ -629,6 +722,7 @@ export function SceneInspector({
   imageSelection,
   setImageSelection,
   regenerateVisual,
+  applyVisualCandidate,
   visualBusy,
   visualLoading,
   restoreScene,
@@ -636,6 +730,7 @@ export function SceneInspector({
   scene: DraftScene;
   index: number;
   total: number;
+  sharedArtDirection?: string;
   scriptModel: string;
   hasSourceMaterial: boolean;
   patchScene: (id: string, patch: Partial<DraftScene>) => void;
@@ -648,12 +743,15 @@ export function SceneInspector({
   pausePreview: () => void;
   imageSelection: PaidSelection;
   setImageSelection: Dispatch<SetStateAction<PaidSelection>>;
+  applyVisualCandidate: (scene: DraftScene, sharedArtDirection: string | undefined, image: Blob) => boolean;
   regenerateVisual: (
     scene: DraftScene,
     selection: PaidSelection,
     videoKey: string,
     signal: AbortSignal,
-  ) => Promise<boolean>;
+    referenceImage?: File,
+    candidateCount?: number,
+  ) => Promise<Blob[]>;
   visualBusy: boolean;
   visualLoading: boolean;
   restoreScene: (scene: DraftScene) => void;
@@ -768,11 +866,13 @@ export function SceneInspector({
         />
         <VisualField
           scene={scene}
+          sharedArtDirection={sharedArtDirection}
           patch={patch}
           setError={setError}
           selection={imageSelection}
           setSelection={setImageSelection}
           regenerate={regenerateVisual}
+          applyCandidate={applyVisualCandidate}
           busy={visualBusy}
           loading={visualLoading}
         />
