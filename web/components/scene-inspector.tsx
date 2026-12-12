@@ -209,7 +209,7 @@ export function SceneInspector({
             autosize
             maxRows={8}
             maxLength={4000}
-            onChange={(event) => patch({narration: event.currentTarget.value, voiceOutdated: !!scene.voice})}
+            onChange={(event) => patch({narration: event.currentTarget.value})}
           />
           <Select
             mt="xs"
@@ -220,7 +220,7 @@ export function SceneInspector({
             onChange={(voice) => {
               if (!voice || !isKokoroVoice(voice) || voice === (scene.kokoroVoice ?? defaultKokoroVoice))
                 return;
-              patch({kokoroVoice: voice, voiceOutdated: !!scene.voice});
+              patch({kokoroVoice: voice});
             }}
           />
           <div className="narration-actions">

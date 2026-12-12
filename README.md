@@ -105,6 +105,10 @@ Select a caption cue and adjust its two timing handles against the waveform. Dra
 
 Timing edits use the existing saved caption cues, so they survive reload, editable drafts, project imports, and MP4/SRT/VTT export. Exact numeric timing fields remain available in the caption editor. Outdated recordings must be regenerated first; invalid caption text or timing must be corrected before using the waveform handles. This is a manual timing aid, not automatic audio alignment.
 
+### Regeneration and asset reuse
+
+Changing narration or the selected local voice marks an existing recording outdated without deleting it. The outdated recording and its old caption timings remain available for undo, but are excluded from preview and export. Replacing the recording resets its old timing. Pronunciation edits invalidate only scenes whose spoken text changes and do not rewrite their displayed narration. Visual prompts and media are independent: editing a prompt leaves the current visual in place, and replacing a visual does not invalidate narration or captions. Caption edits, scene timing, caption appearance, and audio-mix settings do not invalidate source recordings.
+
 ### Audio mixing
 
 Mixing is opt-in. Projects without an enabled `audioMix` setting keep their existing playback and export behavior. Narration volume supports 0-200% (100% is unchanged; 0% mutes narration). The existing soundtrack volume control sets the music's base level.

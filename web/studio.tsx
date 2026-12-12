@@ -39,7 +39,7 @@ import {
   type StudioDialog,
   secondsFor,
 } from './model.ts';
-import {exportIssue, newRecording} from './scene-state.ts';
+import {exportIssue, newRecording, patchSceneWithInvalidation} from './scene-state.ts';
 
 const PaidDialog = lazy(async () => ({default: (await import('./dialogs/paid-dialog.tsx')).PaidDialog}));
 
@@ -76,7 +76,7 @@ export function Studio() {
   function patchScene(id: string, patch: Partial<DraftScene>) {
     setDraft((current) => ({
       ...current,
-      scenes: current.scenes.map((item) => (item.id === id ? {...item, ...patch} : item)),
+      scenes: current.scenes.map((item) => (item.id === id ? patchSceneWithInvalidation(item, patch) : item)),
     }));
   }
 

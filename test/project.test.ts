@@ -9,7 +9,12 @@ import {paidProviders} from '../src/providers/config.ts';
 import {readProviderBytes} from '../src/providers/http.ts';
 import {generateClip} from '../src/providers/video.ts';
 import {importFolder} from '../web/project-import.ts';
-import {exportSceneTiming, newRecording, withPronunciations} from '../web/scene-state.ts';
+import {
+  exportSceneTiming,
+  newRecording,
+  patchSceneWithInvalidation,
+  withPronunciations,
+} from '../web/scene-state.ts';
 
 const scene = {
   name: 'Opening shot',
@@ -132,6 +137,58 @@ test('replacing narration clears timing from the previous recording', () => {
   assert.equal(regenerated.seconds, 4);
   assert.equal(regenerated.frames, undefined);
   assert.equal(regenerated.captions, undefined);
+  assert.equal(regenerated.voiceOutdated, false);
+});
+
+test('scene changes invalidate only dependent voice and preserve reusable assets', () => {
+  const voice = {name: 'old.wav', kind: 'audio' as const, source: new Blob(['voice'])};
+  const media = {name: 'old.jpg', kind: 'image' as const, source: new Blob(['image'])};
+  const original = {
+    id: 'scene',
+    ...scene,
+    media,
+    voice,
+    captions: [...scene.captions],
+  };
+  const narrationChanged = patchSceneWithInvalidation(original, {narration: 'New narration.'});
+  assert.equal(narrationChanged.voiceOutdated, true);
+  assert.equal(narrationChanged.voice, voice);
+  assert.equal(narrationChanged.captions, original.captions);
+  assert.equal(narrationChanged.media, media);
+  assert.deepEqual(exportSceneTiming(narrationChanged), {});
+
+  const voiceChanged = patchSceneWithInvalidation(original, {kokoroVoice: 'af_bella'});
+  assert.equal(voiceChanged.voiceOutdated, true);
+  assert.equal(voiceChanged.voice, voice);
+  assert.equal(voiceChanged.captions, original.captions);
+  assert.equal(voiceChanged.media, media);
+
+  const captionChanged = patchSceneWithInvalidation(original, {
+    captions: [{text: 'Retimed.', start: 0.1, end: 1}],
+  });
+  assert.equal(captionChanged.voiceOutdated, undefined);
+  assert.equal(captionChanged.voice, voice);
+  assert.equal(captionChanged.media, media);
+
+  const visualChanged = patchSceneWithInvalidation(original, {
+    imagePrompt: 'A new visual prompt.',
+    media: {name: 'new.jpg', kind: 'image', source: new Blob(['new image'])},
+  });
+  assert.equal(visualChanged.voiceOutdated, undefined);
+  assert.equal(visualChanged.voice, voice);
+  assert.equal(visualChanged.captions, original.captions);
+  assert.equal(visualChanged.frames, original.frames);
+  assert.notEqual(visualChanged.media, media);
+
+  const noVoice = patchSceneWithInvalidation({...original, voice: undefined}, {narration: 'New narration.'});
+  assert.equal(noVoice.voiceOutdated, undefined);
+
+  const replacementVoice = {name: 'new.wav', kind: 'audio' as const, source: new Blob(['new voice'])};
+  const regenerated = patchSceneWithInvalidation(original, {
+    narration: 'New narration.',
+    ...newRecording(replacementVoice, 3),
+  });
+  assert.equal(regenerated.voice, replacementVoice);
   assert.equal(regenerated.voiceOutdated, false);
 });
 

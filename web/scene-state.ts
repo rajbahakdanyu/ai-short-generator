@@ -1,4 +1,5 @@
 import {audioMixSchema} from '../src/audio-mix.ts';
+import {defaultKokoroVoice} from '../src/kokoro-voices.ts';
 import {
   captionIssue,
   maxCaptions,
@@ -9,6 +10,18 @@ import {
 } from '../src/project.ts';
 import {applyPronunciations, type Pronunciation, pronunciationsSchema} from '../src/pronunciation.ts';
 import {type Asset, type Draft, type DraftScene, framesFor, freshScene} from './model.ts';
+
+export function patchSceneWithInvalidation(scene: DraftScene, patch: Partial<DraftScene>): DraftScene {
+  const narrationChanged = 'narration' in patch && patch.narration !== scene.narration;
+  const voiceChanged =
+    'kokoroVoice' in patch &&
+    (patch.kokoroVoice ?? defaultKokoroVoice) !== (scene.kokoroVoice ?? defaultKokoroVoice);
+  const replacesVoice = Object.hasOwn(patch, 'voice') && patch.voice !== scene.voice;
+  const updated = {...scene, ...patch};
+  return scene.voice && !replacesVoice && patch.voiceOutdated !== false && (narrationChanged || voiceChanged)
+    ? {...updated, voiceOutdated: true}
+    : updated;
+}
 
 export function newRecording(voice: Asset, seconds: number): Partial<DraftScene> {
   return {voice, seconds, frames: undefined, captions: undefined, voiceOutdated: false};

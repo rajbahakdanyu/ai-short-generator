@@ -191,6 +191,15 @@ and storyboard fixtures are imported with their assets and checked for preserved
 captions, timing, and narration. Version 1 defaults remain accepted; unsupported
 versions are rejected. Add further fixtures when changing project formats.
 
+**Completed: #26, dependency-aware regeneration rules.** A shared scene-patch
+helper marks the existing recording stale only when narration or the selected
+local voice changes; the previous recording, captions, and visual remain intact
+for undo. Tests confirm caption-only and visual changes reuse audio and timing,
+and narration changes no longer export the stale timing. Pronunciation edits
+continue to invalidate only affected spoken inputs. Rules are documented in the
+README. No new regeneration controls, scene history, or artifact cache were
+introduced; those remain separate work.
+
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #26  | Dependency-aware regeneration | Narration, voice, timing, visual, and style changes have documented invalidation rules; unrelated valid assets are reused.                         |
