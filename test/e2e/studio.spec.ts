@@ -1,0 +1,194 @@
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {setTimeout} from 'node:timers/promises';
+import {expect, test} from '@playwright/test';
+import {run} from '../../src/media.ts';
+
+function silentWav(seconds: number) {
+  const sampleRate = 48_000;
+  const channels = 1;
+  const bytesPerSample = 2;
+  const dataBytes = sampleRate * seconds * channels * bytesPerSample;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + dataBytes, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(channels, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * channels * bytesPerSample, 28);
+  wav.writeUInt16LE(channels * bytesPerSample, 32);
+  wav.writeUInt16LE(bytesPerSample * 8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(dataBytes, 40);
+  return wav;
+}
+
+test('imports, edits, replaces narration, saves/reopens, and exports without paid requests', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const appUrl = baseURL ?? 'http://127.0.0.1:5173';
+  const paidPaths = new Set([
+    '/api/studio/paid',
+    '/api/studio/preflight',
+    '/api/studio/voice',
+    '/api/studio/scene-visual',
+  ]);
+  const paidRequests: string[] = [];
+  let jobId: string | undefined;
+  page.on('request', (requestEvent) => {
+    const path = new URL(requestEvent.url()).pathname;
+    if (paidPaths.has(path)) paidRequests.push(path);
+  });
+  for (const path of paidPaths) await page.route(`**${path}`, (route) => route.abort());
+
+  async function cleanupJob() {
+    if (!jobId) return;
+    const jobUrl = `${appUrl}/api/studio/jobs/${jobId}`;
+    let statusResponse = await request.get(jobUrl);
+    if (!statusResponse.ok()) return;
+    let status: {phase: string} = await statusResponse.json();
+    if (['Preparing scenes', 'Rendering video'].includes(status.phase))
+      await request.post(`${jobUrl}/cancel`, {headers: {'X-Short-Studio': '1'}});
+    for (
+      let attempt = 0;
+      attempt < 50 && ['Preparing scenes', 'Rendering video'].includes(status.phase);
+      attempt++
+    ) {
+      await setTimeout(100);
+      statusResponse = await request.get(jobUrl);
+      if (statusResponse.ok()) status = await statusResponse.json();
+    }
+    const deletion = await request.delete(jobUrl, {headers: {'X-Short-Studio': '1'}});
+    if (!deletion.ok()) throw new Error(`Could not clean up E2E export job (${deletion.status()}).`);
+  }
+
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Saved on this device')).toBeVisible();
+
+    const image = await readFile(new URL('../../demo/scene-1.jpg', import.meta.url));
+    const sourceVoice = silentWav(2);
+    const draftFile = {
+      format: 'short-studio-draft',
+      version: 1,
+      title: 'E2E imported project',
+      aspectRatio: 'portrait',
+      scenes: [
+        {
+          id: randomUUID(),
+          name: 'Opening scene',
+          narration: 'Original narration.',
+          seconds: 2,
+          frames: 60,
+          captions: [{text: 'Original narration.', start: 0, end: 1.8}],
+          media: {
+            name: 'scene-1.jpg',
+            kind: 'image',
+            data: `data:image/jpeg;base64,${image.toString('base64')}`,
+          },
+          voice: {
+            name: 'original-voice.wav',
+            kind: 'audio',
+            data: `data:audio/wav;base64,${sourceVoice.toString('base64')}`,
+          },
+        },
+      ],
+    };
+
+    await page.getByRole('button', {name: 'Project', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Open editable draft'}).click();
+    await page.locator('input[aria-label="Editable draft file"]').setInputFiles({
+      name: 'e2e.short-studio.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(draftFile)),
+    });
+    await page
+      .getByRole('dialog', {name: 'Open project'})
+      .getByRole('button', {name: 'Open in editor'})
+      .click();
+    await expect(page.getByLabel('Project title')).toHaveValue('E2E imported project');
+
+    await page.getByLabel('Project title').fill('E2E saved project');
+    await page.getByRole('textbox', {name: 'Narration'}).fill('Edited narration survives reopening.');
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.locator('input[aria-label="Upload replacement narration"]').setInputFiles({
+      name: 'replacement-narration.wav',
+      mimeType: 'audio/wav',
+      buffer: silentWav(1),
+    });
+    await expect(page.getByText('Voice ready', {exact: true})).toBeVisible();
+
+    await page.getByRole('button', {name: 'Project', exact: true}).click();
+    await page.getByRole('menuitem', {name: 'Save a copy'}).click();
+    const savedProject = page.getByText('E2E saved project', {exact: true}).locator('xpath=../..');
+    await savedProject.getByRole('button', {name: 'Open'}).click();
+    await expect(page.getByLabel('Project title')).toHaveValue('E2E saved project');
+    await expect(page.getByRole('textbox', {name: 'Narration'})).toHaveValue(
+      'Edited narration survives reopening.',
+    );
+    await expect(page.getByText('Voice ready', {exact: true})).toBeVisible();
+
+    const [draftDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      (async () => {
+        await page.getByRole('button', {name: 'Project', exact: true}).click();
+        await page.getByRole('menuitem', {name: 'Download editable draft'}).click();
+      })(),
+    ]);
+    const draftPath = await draftDownload.path();
+    if (!draftPath) throw new Error('Editable draft download did not produce a file.');
+    const savedDraft = JSON.parse(await readFile(draftPath, 'utf8'));
+    expect(savedDraft.scenes[0].narration).toBe('Edited narration survives reopening.');
+    expect(savedDraft.scenes[0].voice.name).toBe('replacement-narration.wav');
+
+    const exportStarted = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/studio/export',
+    );
+    await page.getByRole('button', {name: 'Export MP4'}).click();
+    const response = await exportStarted;
+    expect(response.status()).toBe(202);
+    const body: unknown = await response.json();
+    if (!body || typeof body !== 'object' || !('id' in body) || typeof body.id !== 'string')
+      throw new Error('Studio did not return an export job ID.');
+    jobId = body.id;
+    const exportDialog = page.getByRole('dialog', {name: 'Generation and export'});
+    await expect(exportDialog.getByText('Complete', {exact: true})).toBeVisible({timeout: 90_000});
+
+    const [videoDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      exportDialog.getByRole('link', {name: 'Download MP4'}).click(),
+    ]);
+    const videoPath = await videoDownload.path();
+    if (!videoPath) throw new Error('MP4 download did not produce a file.');
+    const {stdout: dimensions} = await run('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=width,height',
+      '-of',
+      'csv=s=x:p=0',
+      videoPath,
+    ]);
+    expect(dimensions.trim()).toBe('1080x1920');
+    expect(paidRequests).toEqual([]);
+  } catch (problem) {
+    try {
+      await cleanupJob();
+    } catch (cleanupProblem) {
+      throw new AggregateError(
+        [problem, cleanupProblem],
+        'The E2E journey failed and job cleanup also failed.',
+      );
+    }
+    throw problem;
+  }
+  await cleanupJob();
+});

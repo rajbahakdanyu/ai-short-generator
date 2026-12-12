@@ -177,6 +177,10 @@ slot release, provider timeouts without credential leakage, malformed recovery
 checkpoints, failed atomic writes without temporary-file residue, and ambiguous
 fal submissions that must not be retried automatically.
 
+**Completed: #46, browser end-to-end tests.** Playwright runs a deterministic
+import, edit, narration replacement, save/reopen, and MP4-export journey without
+paid endpoints. Failures retain a browser trace for diagnosis.
+
 ## Phase 1: captions, narration, and finishing quality
 
 Depends on existing prepared-project timing and the foundation track.

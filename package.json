@@ -16,7 +16,8 @@
     "typecheck": "tsc",
     "lint": "biome lint --error-on-warnings .",
     "format": "biome format --write .",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fastify/busboy": "3.2.6",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
+    "@playwright/test": "^1.66.0",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

@@ -346,6 +346,8 @@ Run `pnpm check` for Biome linting, import organisation, formatting checks, and 
 
 Run `pnpm test` for caption, project format, provider, and Studio recovery tests with mocked paid calls. The integration test uses local FFmpeg. Run `pnpm generate --demo` to exercise the full MP4 render.
 
+Run `pnpm exec playwright install chromium` once, then `pnpm test:e2e` for the deterministic browser journey covering import, editing, narration replacement, save/reopen, and MP4 export. It uses no paid endpoints and retains a Playwright trace on failure.
+
 Biome uses its recommended rules and enforces React hook checks, type-only imports, unused code checks, and explicit `node:` imports. Generated output, render caches, and local model files are excluded.
 
 ### Demo illustration prompts
