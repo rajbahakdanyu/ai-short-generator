@@ -509,6 +509,7 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     await expect('export', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('audio-mix', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('rewrite', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
@@ -544,6 +545,13 @@ test('Studio API guards requests and shares one generation slot', async () => {
     });
     assert.equal(oversizedSpeech.status, 400);
     assert.match((await oversizedSpeech.json()).error, /4000/);
+    const emptyRewrite = await fetch(`${base}/rewrite`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({selectedText: '  '}),
+    });
+    assert.equal(emptyRewrite.status, 400);
+    assert.ok((await emptyRewrite.json()).error);
     for (const input of [
       {scenes: [{frames: 30}], audioMix: {enabled: false}},
       {scenes: [{frames: 30}], audioMix: {enabled: true, narrationVolume: 2.01}},
@@ -575,6 +583,11 @@ test('Studio API guards requests and shares one generation slot', async () => {
     assert.equal(await readFile(cacheMarker, 'utf8'), 'cache data');
     await expect('voice', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
     await expect('audio-mix', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
+    await expect('rewrite', 409, 'Another generation is running.', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({selectedText: 'Only these words'}),
+    });
     await expect('scene-visual', 409, 'Another generation is running.', {
       method: 'POST',
       headers,

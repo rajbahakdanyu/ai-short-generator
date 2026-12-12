@@ -54,6 +54,22 @@ export function exportSceneTiming(scene: DraftScene) {
   return {frames: scene.frames, captions: scene.voice ? scene.captions : undefined};
 }
 
+export function applySelectedRewrite(
+  currentNarration: string,
+  selection: {narration: string; start: number; end: number; selectedText: string},
+  rewrite: string,
+) {
+  if (
+    currentNarration !== selection.narration ||
+    selection.start < 0 ||
+    selection.end <= selection.start ||
+    selection.end > currentNarration.length ||
+    currentNarration.slice(selection.start, selection.end) !== selection.selectedText
+  )
+    throw new Error('Narration changed after selection. Select the text again before applying a rewrite.');
+  return currentNarration.slice(0, selection.start) + rewrite + currentNarration.slice(selection.end);
+}
+
 export function durationBudgetStatus(
   scene: Pick<DraftScene, 'targetSeconds' | 'speechSeconds' | 'voiceOutdated' | 'voice'>,
 ) {

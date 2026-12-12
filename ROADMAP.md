@@ -356,6 +356,12 @@ and per-scene regeneration apply the effective direction. Project and draft
 imports/exports preserve the settings; changing direction does not replace
 existing media automatically.
 
+**Completed: #14, selected-text rewrites.** Studio can rewrite a selected
+narration excerpt with the configured local script model and an optional
+instruction. The original and suggestion are compared before an explicit apply;
+only the selected range is replaced, and edits made while generation runs make
+the suggestion stale rather than overwriting newer narration.
+
 | Idea | Work                        | Completion criteria                                                                                                                             |
 | ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                |

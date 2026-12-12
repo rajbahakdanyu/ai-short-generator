@@ -14,6 +14,7 @@ import {openDraftFile} from '../web/draft-file.ts';
 import {importFolder} from '../web/project-import.ts';
 import {
   applyBrandKit,
+  applySelectedRewrite,
   durationBudgetStatus,
   exportSceneTiming,
   exportStoryboard,
@@ -530,6 +531,23 @@ test('opening an editable draft preserves shared and per-scene generation metada
   assert.equal(draft.scenes[0].artDirectionOverride, 'Charcoal outlines.');
   assert.equal(draft.scenes[0].targetSeconds, 8);
   assert.equal(draft.scenes[0].speechSeconds, 9);
+});
+
+test('selected narration rewrites preserve surrounding text and reject stale edits', () => {
+  const selection = {
+    narration: 'Keep this. Rewrite only these words. Keep that.',
+    start: 11,
+    end: 36,
+    selectedText: 'Rewrite only these words.',
+  };
+  assert.equal(
+    applySelectedRewrite(selection.narration, selection, 'Try this revised sentence.'),
+    'Keep this. Try this revised sentence. Keep that.',
+  );
+  assert.throws(
+    () => applySelectedRewrite('A newer narration.', selection, 'Try this revised sentence.'),
+    /Narration changed after selection/,
+  );
 });
 
 test('captions must be ordered, non-overlapping, and within the scene', () => {

@@ -121,6 +121,16 @@ export const voiceRequest = z.object({
   pronunciations: pronunciationsSchema.optional(),
 });
 
+export const rewriteRequest = z.object({
+  selectedText: z
+    .string()
+    .min(1)
+    .max(4000)
+    .refine((value) => value.trim().length > 0),
+  instruction: z.string().trim().max(1000).default(''),
+  scriptModel: localSettings.shape.scriptModel,
+});
+
 export const sceneVisualRequest = z.object({
   consent: z.literal(true),
   kind: z.enum(['image', 'video']),

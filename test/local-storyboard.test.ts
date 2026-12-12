@@ -8,6 +8,7 @@ import {createServer, type ViteDevServer} from 'vite';
 import {studioApi} from '../server/studio-api.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {localStoryboardSchema} from '../src/local-storyboard.ts';
+import {parseRewriteResponse} from '../src/local-topic.ts';
 
 const headers = {'X-Short-Studio': '1', 'Content-Type': 'application/json'};
 
@@ -34,6 +35,13 @@ test('local storyboard validation follows the selected format and scene count', 
   assert.throws(() => localSettings.parse({targetDurationSeconds: 10}));
   assert.throws(() => localSettings.parse({storyTemplate: 'unknown'}));
   assert.throws(() => localSettings.parse({storyBeats: 'x'.repeat(1001)}));
+});
+
+test('local rewrite responses must contain non-empty bounded JSON text', () => {
+  assert.equal(parseRewriteResponse('model log\n{"rewrite":"A clearer sentence."}'), 'A clearer sentence.');
+  assert.throws(() => parseRewriteResponse('{"rewrite":""}'));
+  assert.throws(() => parseRewriteResponse('{"narration":"not a rewrite"}'));
+  assert.throws(() => parseRewriteResponse('No JSON returned'));
 });
 
 function serverAddress(server: {address(): unknown}) {

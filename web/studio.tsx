@@ -386,6 +386,7 @@ export function Studio() {
             scene={scene}
             index={index}
             total={draft.scenes.length}
+            scriptModel={local.settings.scriptModel}
             patchScene={patchScene}
             moveScene={moveScene}
             removeScene={removeScene}

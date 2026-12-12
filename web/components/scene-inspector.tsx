@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  Group,
   Menu,
   Modal,
   NumberInput,
@@ -18,9 +19,10 @@ import {errorMessage} from '../../src/errors.ts';
 import {defaultKokoroVoice, isKokoroVoice, kokoroVoices} from '../../src/kokoro-voices.ts';
 import {type CameraMotion, FPS, maxSceneFrames} from '../../src/project.ts';
 import type {PaidSelection} from '../../src/providers/catalog.ts';
+import {post} from '../api.ts';
 import {assetBlob, audioDuration, videoDuration} from '../assets.ts';
 import {type DraftScene, framesFor, sceneNumber} from '../model.ts';
-import {durationBudgetStatus, newRecording, newVisual} from '../scene-state.ts';
+import {applySelectedRewrite, durationBudgetStatus, newRecording, newVisual} from '../scene-state.ts';
 import {CaptionEditor} from './caption-editor.tsx';
 import {Thumbnail} from './preview.tsx';
 
@@ -511,6 +513,7 @@ export function SceneInspector({
   scene,
   index,
   total,
+  scriptModel,
   patchScene,
   moveScene,
   removeScene,
@@ -529,6 +532,7 @@ export function SceneInspector({
   scene: DraftScene;
   index: number;
   total: number;
+  scriptModel: string;
   patchScene: (id: string, patch: Partial<DraftScene>) => void;
   moveScene: (delta: number) => void;
   removeScene: () => void;
@@ -550,8 +554,21 @@ export function SceneInspector({
   restoreScene: (scene: DraftScene) => void;
 }) {
   const narrationPicker = useRef<HTMLInputElement>(null);
+  const rewriteController = useRef<AbortController | undefined>(undefined);
+  const [selectedRewrite, setSelectedRewrite] = useState<{
+    narration: string;
+    start: number;
+    end: number;
+    selectedText: string;
+    rewrite?: string;
+  }>();
+  const [rewriteOpen, setRewriteOpen] = useState(false);
+  const [rewriteInstruction, setRewriteInstruction] = useState('');
+  const [rewriting, setRewriting] = useState(false);
   const patch = (update: Partial<DraftScene>) => patchScene(scene.id, update);
   const durationBudget = durationBudgetStatus(scene);
+
+  useEffect(() => () => rewriteController.current?.abort(), []);
 
   async function replaceNarration(file?: File) {
     if (
@@ -563,6 +580,64 @@ export function SceneInspector({
       const seconds = await audioDuration(file);
       if (seconds > 119) throw new Error('Narration must be shorter than two minutes.');
       patch(newRecording({name: file.name, kind: 'audio', source: file}, seconds));
+    } catch (issue) {
+      setError(errorMessage(issue));
+    }
+  }
+
+  async function generateSelectedRewrite() {
+    if (!selectedRewrite || scene.narration !== selectedRewrite.narration) return;
+    const selection = selectedRewrite;
+    const controller = new AbortController();
+    rewriteController.current = controller;
+    setSelectedRewrite({...selection, rewrite: undefined});
+    setRewriting(true);
+    setError('');
+    try {
+      const response = await post(
+        'rewrite',
+        {
+          selectedText: selection.selectedText,
+          instruction: rewriteInstruction,
+          scriptModel,
+        },
+        controller.signal,
+      );
+      const result: {rewrite: string} = await response.json();
+      setSelectedRewrite((current) =>
+        current &&
+        current.narration === selection.narration &&
+        current.start === selection.start &&
+        current.end === selection.end &&
+        current.selectedText === selection.selectedText
+          ? {...current, rewrite: result.rewrite}
+          : current,
+      );
+    } catch (issue) {
+      if (!controller.signal.aborted) setError(errorMessage(issue));
+    } finally {
+      if (rewriteController.current === controller) {
+        rewriteController.current = undefined;
+        setRewriting(false);
+      }
+    }
+  }
+
+  function closeRewrite() {
+    rewriteController.current?.abort();
+    rewriteController.current = undefined;
+    setRewriting(false);
+    setRewriteOpen(false);
+  }
+
+  function applyRewrite() {
+    if (!selectedRewrite?.rewrite) return;
+    try {
+      patch({
+        narration: applySelectedRewrite(scene.narration, selectedRewrite, selectedRewrite.rewrite),
+      });
+      setRewriteOpen(false);
+      setSelectedRewrite(undefined);
     } catch (issue) {
       setError(errorMessage(issue));
     }
@@ -629,7 +704,80 @@ export function SceneInspector({
             maxRows={8}
             maxLength={4000}
             onChange={(event) => patch({narration: event.currentTarget.value})}
+            onSelect={(event) => {
+              const {selectionEnd, selectionStart, value} = event.currentTarget;
+              if (selectionStart === selectionEnd || !value.slice(selectionStart, selectionEnd).trim()) {
+                setSelectedRewrite(undefined);
+                return;
+              }
+              setSelectedRewrite({
+                narration: value,
+                start: selectionStart,
+                end: selectionEnd,
+                selectedText: value.slice(selectionStart, selectionEnd),
+              });
+            }}
           />
+          <Button
+            type="button"
+            size="compact-sm"
+            variant="default"
+            disabled={!selectedRewrite || scene.narration !== selectedRewrite.narration || voiceBusy}
+            onClick={() => {
+              setRewriteInstruction('');
+              setRewriteOpen(true);
+            }}
+          >
+            Rewrite selection
+          </Button>
+          <Modal opened={rewriteOpen} onClose={closeRewrite} title="Rewrite selected narration" size="lg">
+            {selectedRewrite && (
+              <div className="generation-fields">
+                <p className="modal-note">
+                  Uses the configured local script model. Nothing changes until you apply the suggestion.
+                </p>
+                <Textarea label="Selected text" value={selectedRewrite.selectedText} readOnly />
+                <Textarea
+                  label="Rewrite instruction"
+                  placeholder="For example, make it more concise."
+                  maxLength={1000}
+                  value={rewriteInstruction}
+                  onChange={(event) => setRewriteInstruction(event.currentTarget.value)}
+                />
+                {selectedRewrite.rewrite && (
+                  <>
+                    <Textarea label="Original" value={selectedRewrite.selectedText} readOnly />
+                    <Textarea label="Suggested rewrite" value={selectedRewrite.rewrite} readOnly />
+                  </>
+                )}
+                {scene.narration !== selectedRewrite.narration && (
+                  <Alert color="red" title="Narration changed">
+                    This suggestion is stale. Close the dialog and select the updated text before applying
+                    another rewrite.
+                  </Alert>
+                )}
+                <Group justify="space-between" mt="xs">
+                  <Button
+                    variant="default"
+                    loading={rewriting}
+                    disabled={scene.narration !== selectedRewrite.narration}
+                    onClick={() => void generateSelectedRewrite()}
+                  >
+                    Generate rewrite locally
+                  </Button>
+                  <Button
+                    className="primary"
+                    disabled={
+                      !selectedRewrite.rewrite || rewriting || scene.narration !== selectedRewrite.narration
+                    }
+                    onClick={applyRewrite}
+                  >
+                    Apply selected rewrite
+                  </Button>
+                </Group>
+              </div>
+            )}
+          </Modal>
           <Select
             mt="xs"
             label="Local voice"
