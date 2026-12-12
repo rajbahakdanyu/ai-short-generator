@@ -3,9 +3,9 @@ import {copyFile, mkdir, rm, stat, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import type {z} from 'zod';
 import {writeJson} from '../src/checkpoint.ts';
-import type {localSettings} from '../src/local-settings.ts';
+import {localSettings} from '../src/local-settings.ts';
 import type {LocalStoryboard} from '../src/local-storyboard.ts';
-import {buildLocalTopic, planLocalTopic, prepareLocalStoryboard} from '../src/local-topic.ts';
+import {planLocalTopic, prepareLocalStoryboard} from '../src/local-topic.ts';
 import {run, toWav} from '../src/media.ts';
 import {buildPaidShort, type paidBoardSchema} from '../src/paid.ts';
 import {projectSchema} from '../src/project.ts';
@@ -58,13 +58,19 @@ export async function runLocalJob(
   const directory = jobDirectory(id);
   if (mode === 'plan') {
     const board = await planLocalTopic(topic, reporter(job), signal, settings);
-    await writeJson(join(directory, 'local-storyboard.json'), {...board, settings});
+    const parsedSettings = localSettings.parse(settings);
+    await writeJson(join(directory, 'local-storyboard.json'), {...board, settings: parsedSettings});
     job.draft = 'local-storyboard.json';
     await saveJob(id, job);
     return;
   }
-  await saveProject(job, directory, await buildLocalTopic(topic, directory, reporter(job), signal, settings));
-  await renderJob(job, id, signal);
+  const parsedSettings = localSettings.parse(settings);
+  const board = await planLocalTopic(topic, reporter(job), signal, parsedSettings);
+  job.local = {mode: 'prepare', settings: parsedSettings};
+  job.draft = 'local-storyboard.json';
+  await writeJson(join(directory, 'local-storyboard.json'), {...board, settings});
+  await saveJob(id, job);
+  await prepareLocalJob(board, parsedSettings, job, id, signal);
 }
 
 export async function prepareLocalJob(

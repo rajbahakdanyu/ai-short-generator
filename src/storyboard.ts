@@ -41,12 +41,18 @@ export async function kokoroRuntime(weights?: SpeechWeights) {
 }
 
 export async function generateNarration(
-  scenes: {index: number; narration: string; kokoroVoice?: KokoroVoice}[],
+  scenes: {
+    index: number;
+    narration: string;
+    kokoroVoice?: KokoroVoice;
+    recoveryFingerprint?: string;
+  }[],
   directory: string,
   assets: string,
   label = 'batch',
   signal?: AbortSignal,
   weights?: SpeechWeights,
+  onSceneReady?: (index: number) => Promise<void>,
 ) {
   if (!scenes.length) return;
   const {python, root, model, voices} = await kokoroRuntime(weights);
@@ -64,6 +70,7 @@ export async function generateNarration(
       signal?.throwIfAborted();
       const speech = join(assets, `speech-${index}.wav`);
       await normalizeSpeech(speech, join(assets, `scene-${index}.wav`), signal);
+      await onSceneReady?.(index);
       await rm(speech);
     }
   } finally {

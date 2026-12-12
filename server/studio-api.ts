@@ -64,9 +64,10 @@ function jobRoute(path: string) {
 async function resumeJob(req: IncomingMessage, id: string): Promise<PendingJob> {
   const job = await readJob(id);
   if (!job || !isResumable(job)) throw new Error('This job has no resumable project.');
-  if (job.local?.mode === 'prepare' && job.draft === 'local-storyboard.json') {
+  if (job.local && ['direct', 'prepare'].includes(job.local.mode) && job.draft === 'local-storyboard.json') {
     const {settings} = job.local;
     const board = await readLocalBoard(id, settings);
+    job.local = {mode: 'prepare', settings};
     await restartJob(id, job, 'Preparing scenes');
     return {id, job, task: (signal) => prepareLocalJob(board, settings, job, id, signal)};
   }

@@ -163,6 +163,22 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
     assert.equal(resumed.response.status, 202);
     const retried = await waitFor(planned.body.id, 'Failed');
     assert.match(retried.error, /Missing local model or runtime/);
+    await setTimeout(100);
+
+    const direct = await request('local', {
+      ...settings,
+      mode: 'direct',
+      topic: 'How do rainbows form?',
+    });
+    assert.equal(direct.response.status, 202);
+    const directFailed = await waitFor(direct.body.id, 'Failed');
+    assert.equal(directFailed.hasStoryboard, true);
+    assert.equal(directFailed.resumable, true);
+    assert.equal(directFailed.localMode, 'prepare');
+    const directResume = await request(`jobs/${direct.body.id}/resume`, {});
+    assert.equal(directResume.response.status, 202);
+    const directRetry = await waitFor(direct.body.id, 'Failed');
+    assert.match(directRetry.error, /Missing local model or runtime/);
   } finally {
     await studio?.close();
     process.chdir(workspace);

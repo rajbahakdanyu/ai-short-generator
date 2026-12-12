@@ -1,17 +1,20 @@
 import {execFile} from 'node:child_process';
-import {access} from 'node:fs/promises';
+import {access, mkdir, readdir, stat} from 'node:fs/promises';
 import {homedir} from 'node:os';
-import {basename, join, resolve} from 'node:path';
+import {basename, join, relative, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {z} from 'zod';
 import {writeJson} from './checkpoint.ts';
 import {diagramSchema} from './diagram.tsx';
+import {hasReusableLocalStage, localStageFingerprint, saveLocalStage, sha256File} from './local-recovery.ts';
 import {localSettings} from './local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from './local-storyboard.ts';
+import {normalizeSpeech} from './media.ts';
 import {narrationText} from './project.ts';
 import {applyPronunciations} from './pronunciation.ts';
 import {renderDiagrams} from './render.ts';
-import {buildStoryboard, readStoryboard} from './storyboard.ts';
+import {buildStoryboard, generateNarration, readStoryboard} from './storyboard.ts';
 
 const execute = promisify(execFile);
 export const localTopic = z.string().trim().min(1).max(500);
@@ -35,6 +38,31 @@ async function checkLocalModels(settings: z.output<typeof localSettings>) {
     }),
   );
   return {imageModel, speech, python};
+}
+
+async function modelSignature(path: string) {
+  const root = resolve(path);
+  const info = await stat(root);
+  if (info.isFile()) return [{path: basename(root), bytes: info.size, modified: info.mtimeMs}];
+  if (!info.isDirectory()) throw new Error(`Local model path is not a file or directory: ${root}`);
+  const files: {path: string; bytes: number; modified: number}[] = [];
+  async function visit(directory: string) {
+    for (const entry of await readdir(directory, {withFileTypes: true})) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await visit(path);
+      } else {
+        const file = await stat(path);
+        if (file.isFile()) files.push({path: relative(root, path), bytes: file.size, modified: file.mtimeMs});
+      }
+    }
+  }
+  await visit(root);
+  return files.sort((left, right) => left.path.localeCompare(right.path));
+}
+
+async function sourceSignatures(paths: string[]) {
+  return Promise.all(paths.map(async (path) => ({path: basename(path), sha256: await sha256File(path)})));
 }
 
 export async function planLocalTopic(
@@ -99,47 +127,192 @@ export async function prepareLocalStoryboard(
     narrationText.parse(applyPronunciations(scene.narration, validatedBoard.pronunciations));
   const animated = settings.format === 'animated';
   const {imageModel, speech, python} = await checkLocalModels(settings);
+  const sceneMedia = validatedBoard.scenes.map((scene, index) => ({
+    ...scene,
+    kokoroVoice: settings.voice,
+    ...(animated
+      ? {
+          video: `diagram-${index + 1}.mp4`,
+          name: 'diagram' in scene ? scene.diagram.heading : undefined,
+        }
+      : {image: `illustration-${index + 1}.png`}),
+  }));
   const path = join(directory, 'local-storyboard.json');
-  await writeJson(path, {
-    ...validatedBoard,
-    settings,
-    scenes: validatedBoard.scenes.map((scene, index) => ({
-      ...scene,
-      kokoroVoice: settings.voice,
-      ...(animated
-        ? {
-            video: `diagram-${index + 1}.mp4`,
-            name: 'diagram' in scene ? scene.diagram.heading : undefined,
-          }
-        : {image: `illustration-${index + 1}.png`}),
-    })),
-  });
-  if (animated) {
-    report('Animating diagrams');
-    await renderDiagrams(
-      directory,
-      validatedBoard.scenes
-        .map((item) => ('diagram' in item ? diagramSchema.parse(item.diagram) : undefined))
-        .filter((diagram) => diagram !== undefined),
-      signal,
-    );
-  } else {
-    report(`Illustrating scenes with ${basename(imageModel)}`);
-    await execute(python, [resolve('scripts/local-images.py'), directory, imageModel], {
-      signal,
-      killSignal: 'SIGKILL',
-      timeout: 900000,
-      env: {...process.env, HF_HUB_OFFLINE: '1'},
-    });
+  await writeJson(path, {...validatedBoard, settings, scenes: sceneMedia});
+
+  const visualModel = animated ? undefined : await modelSignature(imageModel);
+  const visualSources = await sourceSignatures([
+    fileURLToPath(import.meta.resolve('../scripts/recovery.py')),
+    fileURLToPath(import.meta.resolve('./local-topic.ts')),
+    fileURLToPath(import.meta.resolve('./local-settings.ts')),
+    ...(animated
+      ? [
+          fileURLToPath(import.meta.resolve('./render.ts')),
+          fileURLToPath(import.meta.resolve('./composition.tsx')),
+          fileURLToPath(import.meta.resolve('./diagram.tsx')),
+        ]
+      : [fileURLToPath(import.meta.resolve('../scripts/local-images.py'))]),
+  ]);
+  const visualStages = await Promise.all(
+    validatedBoard.scenes.map(async (scene, index) => {
+      const fingerprint = localStageFingerprint({
+        type: 'local-visual-v1',
+        format: settings.format,
+        visual: 'diagram' in scene ? scene.diagram : scene.imagePrompt,
+        style: animated ? undefined : settings.style,
+        imagePreset: animated ? undefined : settings.imagePreset,
+        modelPath: animated ? undefined : settings.imageModel,
+        model: visualModel,
+        sources: visualSources,
+      });
+      const artifact = join(
+        directory,
+        animated ? `diagram-${index + 1}.mp4` : `illustration-${index + 1}.png`,
+      );
+      const reusable = await hasReusableLocalStage(directory, `visual-${index + 1}`, fingerprint, artifact);
+      if (reusable) report(`Reusing completed visual for scene ${index + 1}`);
+      return {index, fingerprint, artifact, reusable};
+    }),
+  );
+  const visualsToGenerate = visualStages.filter((stage) => !stage.reusable);
+  if (visualsToGenerate.length) {
+    if (animated) {
+      report('Animating diagrams');
+      await renderDiagrams(
+        directory,
+        visualsToGenerate.map(({index}) => {
+          const scene = validatedBoard.scenes[index];
+          if (!('diagram' in scene)) throw new Error(`Scene ${index + 1} needs a diagram.`);
+          return diagramSchema.parse(scene.diagram);
+        }),
+        signal,
+        visualsToGenerate.map(({index}) => index + 1),
+        async (sceneIndex, artifact) => {
+          const stage = visualStages[sceneIndex - 1];
+          if (!stage) throw new Error(`Missing recovery metadata for scene ${sceneIndex}.`);
+          await saveLocalStage(directory, `visual-${sceneIndex}`, stage.fingerprint, artifact);
+        },
+      );
+    } else {
+      report(`Illustrating scenes with ${basename(imageModel)}`);
+      await execute(
+        python,
+        [
+          fileURLToPath(import.meta.resolve('../scripts/local-images.py')),
+          directory,
+          imageModel,
+          visualsToGenerate.map(({index}) => index + 1).join(','),
+          JSON.stringify(
+            Object.fromEntries(visualsToGenerate.map(({index, fingerprint}) => [index + 1, fingerprint])),
+          ),
+        ],
+        {
+          signal,
+          killSignal: 'SIGKILL',
+          timeout: 900000,
+          env: {...process.env, HF_HUB_OFFLINE: '1'},
+        },
+      );
+    }
+    for (const stage of visualsToGenerate) {
+      if (
+        !(await hasReusableLocalStage(
+          directory,
+          `visual-${stage.index + 1}`,
+          stage.fingerprint,
+          stage.artifact,
+        ))
+      )
+        throw new Error(`Local visual generation did not checkpoint scene ${stage.index + 1}.`);
+    }
   }
-  report('Generating narration and captions');
-  const project = await buildStoryboard(await readStoryboard(path), directory, [], undefined, signal, speech);
-  if (animated) {
+
+  const audioModels = await Promise.all([modelSignature(speech.model), modelSignature(speech.voices)]);
+  const audioSources = await sourceSignatures([
+    fileURLToPath(import.meta.resolve('../scripts/recovery.py')),
+    fileURLToPath(import.meta.resolve('./local-topic.ts')),
+    fileURLToPath(import.meta.resolve('./local-settings.ts')),
+    fileURLToPath(import.meta.resolve('./storyboard.ts')),
+    fileURLToPath(import.meta.resolve('./media.ts')),
+    fileURLToPath(import.meta.resolve('./project.ts')),
+    fileURLToPath(import.meta.resolve('../scripts/narrate.py')),
+  ]);
+  const stageAssets = join(directory, '.local-stage-assets');
+  await mkdir(stageAssets, {recursive: true});
+  const audioStages = await Promise.all(
+    validatedBoard.scenes.map(async (scene, index) => {
+      const spokenText = narrationText.parse(
+        applyPronunciations(scene.narration, validatedBoard.pronunciations),
+      );
+      const fingerprint = localStageFingerprint({
+        type: 'local-voice-v1',
+        narration: spokenText,
+        voice: settings.voice,
+        modelPaths: [settings.voiceModel, settings.voiceBank],
+        pronunciation: validatedBoard.pronunciations ?? [],
+        models: audioModels,
+        sources: audioSources,
+      });
+      const artifact = join(stageAssets, `scene-${index + 1}.wav`);
+      const reusable = await hasReusableLocalStage(directory, `voice-${index + 1}`, fingerprint, artifact);
+      if (reusable) report(`Reusing completed narration for scene ${index + 1}`);
+      return {index, fingerprint, artifact, reusable, spokenText};
+    }),
+  );
+  const audioToGenerate: typeof audioStages = [];
+  for (const stage of audioStages) {
+    if (stage.reusable) continue;
+    const raw = join(stageAssets, `speech-${stage.index + 1}.wav`);
+    if (await hasReusableLocalStage(directory, `voice-raw-${stage.index + 1}`, stage.fingerprint, raw)) {
+      report(`Finishing completed narration for scene ${stage.index + 1}`);
+      await normalizeSpeech(raw, stage.artifact, signal);
+      await saveLocalStage(directory, `voice-${stage.index + 1}`, stage.fingerprint, stage.artifact);
+      continue;
+    }
+    audioToGenerate.push(stage);
+  }
+  if (audioToGenerate.length) {
+    report('Generating narration and captions');
+    await generateNarration(
+      audioToGenerate.map(({index, spokenText, fingerprint}) => ({
+        index: index + 1,
+        narration: spokenText,
+        kokoroVoice: settings.voice,
+        recoveryFingerprint: fingerprint,
+      })),
+      directory,
+      stageAssets,
+      'local',
+      signal,
+      speech,
+      async (index) => {
+        const stage = audioStages[index - 1];
+        if (!stage) throw new Error(`Missing narration recovery metadata for scene ${index}.`);
+        await saveLocalStage(directory, `voice-${index}`, stage.fingerprint, stage.artifact);
+      },
+    );
+  }
+  for (const stage of audioStages) {
+    if (
+      !(await hasReusableLocalStage(directory, `voice-${stage.index + 1}`, stage.fingerprint, stage.artifact))
+    )
+      throw new Error(`Local narration generation did not checkpoint scene ${stage.index + 1}.`);
+  }
+
+  const prepared = audioStages.map(({artifact}) => ({voice: artifact}));
+  const project = await buildStoryboard(
+    await readStoryboard(path),
+    directory,
+    prepared,
+    undefined,
+    signal,
+    speech,
+  );
+  if (animated)
     project.scenes.forEach((scene, index) => {
       const item = validatedBoard.scenes[index];
       if ('diagram' in item) scene.diagram = item.diagram;
     });
-  }
   return project;
 }
 

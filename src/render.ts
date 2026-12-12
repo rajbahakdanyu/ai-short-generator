@@ -139,25 +139,43 @@ export async function renderShort(
   }
 }
 
-export async function renderDiagrams(directory: string, diagrams: Diagram[], signal?: AbortSignal) {
+export async function renderDiagrams(
+  directory: string,
+  diagrams: Diagram[],
+  signal?: AbortSignal,
+  sceneIndexes = diagrams.map((_, index) => index + 1),
+  onSceneComplete?: (sceneIndex: number, artifact: string) => Promise<void>,
+) {
+  if (sceneIndexes.length !== diagrams.length)
+    throw new Error('Each diagram must have a matching scene index.');
   const serveUrl = await projectBundle(join(directory, 'assets'));
   const {cancel, cancelSignal} = makeCancelSignal();
   signal?.addEventListener('abort', cancel, {once: true});
   try {
     for (const [index, inputProps] of diagrams.entries()) {
       signal?.throwIfAborted();
+      const sceneIndex = sceneIndexes[index];
+      const output = join(directory, `diagram-${sceneIndex}.mp4`);
+      const temporaryOutput = `${output}.${randomUUID()}.tmp.mp4`;
       const composition = await selectComposition({serveUrl, id: 'DiagramClip', inputProps});
       signal?.throwIfAborted();
-      await renderMedia({
-        serveUrl,
-        composition,
-        inputProps,
-        cancelSignal,
-        codec: 'h264',
-        muted: true,
-        concurrency: 3,
-        outputLocation: join(directory, `diagram-${index + 1}.mp4`),
-      });
+      try {
+        await renderMedia({
+          serveUrl,
+          composition,
+          inputProps,
+          cancelSignal,
+          codec: 'h264',
+          muted: true,
+          concurrency: 3,
+          outputLocation: temporaryOutput,
+        });
+        signal?.throwIfAborted();
+        await rename(temporaryOutput, output);
+        await onSceneComplete?.(sceneIndex, output);
+      } finally {
+        await rm(temporaryOutput, {force: true});
+      }
     }
   } finally {
     signal?.removeEventListener('abort', cancel);

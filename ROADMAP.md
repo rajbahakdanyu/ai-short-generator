@@ -200,7 +200,7 @@ continue to invalidate only affected spoken inputs. Rules are documented in the
 README. No new regeneration controls, scene history, or artifact cache were
 introduced; those remain separate work.
 
-**In progress: #16, per-scene visual regeneration.** Single-scene image or clip
+**Completed: #16, per-scene visual regeneration.** Single-scene image or clip
 generation uses the reviewed prompt and selected provider, requires explicit
 charge approval, shares Studio's generation lock, and applies the new asset only
 after a successful response. Failed generation leaves the existing visual
@@ -212,6 +212,12 @@ comparison, restore, and deletion. Deleting a scene clears its history. Restore
 is one undoable draft edit, and browser validation confirms saved media remains
 available after its source changes.
 
+**Completed: #30, granular local recovery.** Studio persists the reviewed board
+before direct media preparation, checkpoints each completed visual and narration
+stage, and resumes only when settings, model-file signatures, processing
+sources, and artifact hashes match. Visual and raw narration outputs are written
+atomically, so interrupted work does not promote partial files.
+
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #26  | Dependency-aware regeneration | Narration, voice, timing, visual, and style changes have documented invalidation rules; unrelated valid assets are reused.                         |
@@ -221,7 +227,8 @@ available after its source changes.
 | #35  | Generation cache              | Cache identity includes content, settings, model/version, and relevant processing versions; force-regenerate and cache cleanup are explicit.       |
 
 Checkpoint formats and asset fingerprints are shared by #26, #30, and #35.
-Apply #49's interruption tests before relying on them for paid operations.
+Paid interruption tests cover fal submissions that may have been accepted before
+an interruption; preserve this no-automatic-resubmit behavior.
 
 ## Phase 3: editing, branding, and output formats
 

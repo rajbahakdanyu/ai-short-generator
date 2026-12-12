@@ -56,13 +56,13 @@ export async function readJob(id: string): Promise<Job | undefined> {
     let draft = job.draft;
     if (!draft && (await has('project.json'))) draft = 'project.json';
     if (!draft && job.paid && (await has('storyboard.json'))) draft = 'storyboard.json';
-    if (!draft && job.local?.mode !== 'direct' && job.local && (await has('local-storyboard.json')))
-      draft = 'local-storyboard.json';
+    if (!draft && job.local && (await has('local-storyboard.json'))) draft = 'local-storyboard.json';
+    const completedPlan = job.local?.mode === 'plan' && draft === 'local-storyboard.json';
     return {
       ...job,
       draft,
-      phase: 'Failed',
-      error: 'Studio restarted during generation. Saved stages are available.',
+      phase: completedPlan ? 'Complete' : 'Failed',
+      error: completedPlan ? undefined : 'Studio restarted during generation. Saved stages are available.',
     };
   }
   return job;

@@ -1,11 +1,13 @@
 """Generate one WAV per scene using locally installed Kokoro weights."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
 import soundfile
 from kokoro_onnx import Kokoro
+from recovery import record_stage
 
 
 def main():
@@ -19,7 +21,16 @@ def main():
         samples, sample_rate = model.create(
             scene["narration"], voice=voice, speed=1.03, lang=language
         )
-        soundfile.write(assets / f"speech-{index}.wav", samples, sample_rate)
+        output = assets / f"speech-{index}.wav"
+        temporary = output.with_name(f".{output.name}.{os.getpid()}.tmp.wav")
+        try:
+            soundfile.write(temporary, samples, sample_rate, format="WAV")
+            temporary.replace(output)
+        finally:
+            temporary.unlink(missing_ok=True)
+        fingerprint = scene.get("recoveryFingerprint")
+        if fingerprint:
+            record_stage(storyboard.parent, f"voice-raw-{index}", fingerprint, output)
 
 
 if __name__ == "__main__":
