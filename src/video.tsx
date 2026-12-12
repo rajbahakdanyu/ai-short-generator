@@ -1,6 +1,7 @@
 import {Composition, registerRoot} from 'remotion';
 import {Short, shortHeight, shortWidth} from './composition.tsx';
 import {DiagramClip} from './diagram.tsx';
+import {compositionDimensions, totalFramesFor} from './scene-layout.ts';
 import {FPS} from './timing.ts';
 
 registerRoot(() => (
@@ -13,12 +14,14 @@ registerRoot(() => (
       fps={FPS}
       durationInFrames={FPS}
       defaultProps={{scenes: []}}
-      calculateMetadata={({props}) => ({
-        durationInFrames: Math.max(
-          1,
-          props.scenes.reduce((sum, scene) => sum + scene.frames, 0),
-        ),
-      })}
+      calculateMetadata={({props}) => {
+        const dimensions = compositionDimensions(props.aspectRatio);
+        return {
+          width: dimensions.width,
+          height: dimensions.height,
+          durationInFrames: Math.max(1, totalFramesFor(props.scenes)),
+        };
+      }}
     />
     <Composition
       id="DiagramClip"

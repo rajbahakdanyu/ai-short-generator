@@ -264,6 +264,14 @@ Browser checks cover kit save/apply/delete, draft persistence, and prepared
 project export/import. The Snyk scan could not run because its tool and CLI are
 unavailable.
 
+**Completed: shared layout/timeline foundation.** A single model defines the
+portrait, square, and landscape canvas dimensions and assigns contiguous
+frame-based scene ranges. Preview seeking, Remotion composition timing,
+render-duration metadata, and subtitle offsets use these shared calculations.
+The existing portrait canvas and output duration remain unchanged; this
+foundation does not yet expose aspect-ratio controls. Focused layout tests and
+the existing subtitle and rendered-video checks pass.
+
 | Idea | Work                       | Completion criteria                                                                                                                     |
 | ---- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | #6   | Clip trimming and playback | In/out points, speed, looping, and freeze behavior validate against media duration and match the rendered clip.                         |

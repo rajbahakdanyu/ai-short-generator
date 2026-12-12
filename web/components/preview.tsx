@@ -5,6 +5,7 @@ import {memo, type RefObject, useEffect, useRef, useState} from 'react';
 import type {AudioMix} from '../../src/audio-mix.ts';
 import type {CaptionStyle} from '../../src/caption-style.ts';
 import {type PlaybackBranding, shortHeight, shortWidth} from '../../src/composition.tsx';
+import {compositionDimensions, defaultAspectRatio, sceneTimeline} from '../../src/scene-layout.ts';
 import {FPS} from '../../src/timing.ts';
 import {assetUrl} from '../assets.ts';
 import {useAudioMix} from '../audio-mix-state.ts';
@@ -132,7 +133,9 @@ export function Preview({
     onMixing(mixPending);
     return () => onMixing(false);
   }, [mixPending, onMixing]);
-  const sceneStart = scenes.slice(0, selectedIndex).reduce((sum, item) => sum + framesFor(item), 0);
+  const sceneStart =
+    sceneTimeline(scenes.map((scene) => ({frames: framesFor(scene)})))[selectedIndex]?.startFrame ?? 0;
+  const dimensions = compositionDimensions(defaultAspectRatio);
   const start = scope === 'scene' ? 0 : sceneStart;
   const visible = scope === 'scene' ? [scenes[selectedIndex]] : scenes;
   const inputProps: PreviewCompositionProps = {
@@ -241,7 +244,11 @@ export function Preview({
           )}
           fps={FPS}
           controls
-          style={{height: '100%', maxWidth: '100%', aspectRatio: '9 / 16'}}
+          style={{
+            height: '100%',
+            maxWidth: '100%',
+            aspectRatio: `${dimensions.width} / ${dimensions.height}`,
+          }}
           errorFallback={({error}) => <p role="alert">Preview playback failed. {error.message}</p>}
         />
       </div>

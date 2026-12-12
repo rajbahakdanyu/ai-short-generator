@@ -18,6 +18,7 @@ const compositionSources = [
   'composition.tsx',
   'audio-mix.ts',
   'branding.ts',
+  'scene-layout.ts',
   'caption-style.ts',
   'pronunciation.ts',
   'project.ts',

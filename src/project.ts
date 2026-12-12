@@ -5,6 +5,7 @@ import {captionStyleSchema} from './caption-style.ts';
 import {diagramSchema} from './diagram.tsx';
 import {kokoroVoices} from './kokoro-voices.ts';
 import {pronunciationsSchema} from './pronunciation.ts';
+import {totalFramesFor} from './scene-layout.ts';
 import {FPS} from './timing.ts';
 
 export {estimatedCaptions, FPS, narrationCaptions} from './timing.ts';
@@ -150,10 +151,7 @@ export const projectSchema = z
     music: z.literal('music.wav').optional(),
     musicVolume: z.number().min(0).max(1).optional(),
   })
-  .refine(
-    ({scenes}) => scenes.reduce((sum, scene) => sum + scene.frames, 0) <= maxProjectFrames,
-    'Projects support up to ten minutes.',
-  );
+  .refine(({scenes}) => totalFramesFor(scenes) <= maxProjectFrames, 'Projects support up to ten minutes.');
 
 export type Project = z.input<typeof projectSchema>;
 export type Scene = Project['scenes'][number];

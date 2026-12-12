@@ -1,4 +1,5 @@
 import type {Scene} from './project.ts';
+import {sceneTimeline} from './scene-layout.ts';
 import {FPS} from './timing.ts';
 
 export type SubtitleFormat = 'srt' | 'vtt';
@@ -13,11 +14,10 @@ function timestamp(milliseconds: number, format: SubtitleFormat) {
 
 export function subtitleText(scenes: Pick<Scene, 'frames' | 'captions'>[], format: SubtitleFormat) {
   const cues: string[] = [];
-  let frames = 0;
-  for (const scene of scenes) {
+  for (const {scene, startFrame} of sceneTimeline(scenes)) {
     for (const caption of scene.captions) {
-      const start = Math.round((frames / FPS + caption.start) * 1000);
-      const end = Math.round((frames / FPS + caption.end) * 1000);
+      const start = Math.round((startFrame / FPS + caption.start) * 1000);
+      const end = Math.round((startFrame / FPS + caption.end) * 1000);
       if (end <= start)
         throw new Error(`Caption ${cues.length + 1} is too short for millisecond subtitle timing.`);
       const plain = caption.text
@@ -34,7 +34,6 @@ export function subtitleText(scenes: Pick<Scene, 'frames' | 'captions'>[], forma
           : plain;
       cues.push(`${cues.length + 1}\n${timestamp(start, format)} --> ${timestamp(end, format)}\n${text}\n\n`);
     }
-    frames += scene.frames;
   }
   return `${format === 'vtt' ? 'WEBVTT\n\n' : ''}${cues.join('')}`;
 }

@@ -18,6 +18,7 @@ import type {ProjectBranding} from './branding.ts';
 import {type CaptionStyle, captionCss} from './caption-style.ts';
 import {DiagramClip} from './diagram.tsx';
 import {FPS, type Scene} from './project.ts';
+import {type AspectRatio, compositionDimensions, sceneTimeline} from './scene-layout.ts';
 
 type PlaybackScene = Omit<Scene, 'audio'> & {audio?: string};
 export type PlaybackBranding = Omit<ProjectBranding, 'logo'> & {logo?: string};
@@ -30,13 +31,14 @@ export type PlaybackProps = {
   mixedAudio?: string;
   mixedAudioStartFrame?: number;
   preview?: boolean;
+  aspectRatio?: AspectRatio;
   firstIndex?: number;
   sceneCount?: number;
   showCaptions?: boolean;
   captionStyle?: CaptionStyle;
 };
-export const shortWidth = 1080;
-export const shortHeight = 1920;
+export const shortWidth = compositionDimensions().width;
+export const shortHeight = compositionDimensions().height;
 
 function VideoVisual({
   scene,
@@ -290,7 +292,7 @@ export function Short({
   const {durationInFrames} = useVideoConfig();
   const [musicError, setMusicError] = useState<Error>();
   if (musicError) throw musicError;
-  let start = 0;
+  const timeline = sceneTimeline(scenes);
   return (
     <AbsoluteFill>
       {mixedAudio && (
@@ -315,11 +317,13 @@ export function Short({
           }
         />
       )}
-      {scenes.map((scene, index) => {
-        const from = start;
-        start += scene.frames;
+      {timeline.map(({scene, index, startFrame}) => {
         return (
-          <Sequence key={`${from}-${scene.audio ?? 'silent'}`} from={from} durationInFrames={scene.frames}>
+          <Sequence
+            key={`${startFrame}-${scene.audio ?? 'silent'}`}
+            from={startFrame}
+            durationInFrames={scene.frames}
+          >
             <Slide
               scene={scene}
               index={index + firstIndex}
