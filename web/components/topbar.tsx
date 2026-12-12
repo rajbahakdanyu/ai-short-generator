@@ -131,6 +131,7 @@ export function Topbar({
                 Paid generation
               </Menu.Item>
               <Menu.Divider />
+              <Menu.Item onClick={() => openDialog('model-manager')}>Model manager</Menu.Item>
               <Menu.Item onClick={() => openLocal('models')}>Local model settings</Menu.Item>
               <Menu.Item leftSection={<Activity size={15} />} onClick={() => openDialog('diagnostics')}>
                 System diagnostics

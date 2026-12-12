@@ -566,6 +566,8 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('diagnostics', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('storage', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('models', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('models/gemma-script/install', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('timing-estimate', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('cache/clear', 404, 'Studio resource not found.');
@@ -596,6 +598,25 @@ test('Studio API guards requests and shares one generation slot', async () => {
         ['ready', 'missing', 'error', 'not-required'].includes(check.status),
       ),
     );
+    const models = await expect('models', 200, undefined, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({}),
+    });
+    assert.equal(models.models.length, 3);
+    assert.deepEqual(models.downloads, {});
+    assert.ok(models.models.every((model: {status: string}) => model.status === 'missing'));
+    assert.deepEqual(
+      models.models.map((model: {configured: string[]}) => model.configured),
+      [['Script generation'], ['Illustration generation'], ['Narration synthesis', 'Voice bank']],
+    );
+    const rejectedInstall = await fetch(`${base}/models/gemma-script/install`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({licenseAccepted: false}),
+    });
+    assert.equal(rejectedInstall.status, 400);
+    assert.deepEqual(await fetch(`${base}/models/downloads`).then((response) => response.json()), {});
     assert.ok(!(await readdir(directory)).includes('.local-models'));
     assert.ok(!(await readdir(directory)).includes('.kokoro'));
     const emptyEstimate = await expect('timing-estimate', 200, undefined, {

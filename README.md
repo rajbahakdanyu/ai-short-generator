@@ -11,7 +11,7 @@ brew install node python@3.12 ffmpeg
 npm install --global pnpm@12
 ```
 
-Then install Studio and its local models. The first setup downloads several gigabytes and needs an internet connection.
+Then install Studio and its local models. The first setup downloads several gigabytes and needs an internet connection. Before downloading, the setup scripts show the applicable model terms and ask you to confirm; downloaded model files are checked against pinned integrity hashes.
 
 ```sh
 pnpm setup:local
@@ -213,6 +213,8 @@ Paid CLI planning also accepts `--art-direction "Watercolor with a muted blue pa
 ### Switch models on your Mac
 
 Open **Generate → Local model settings**. Enter paths to models you have downloaded. Absolute paths, paths starting with `~/`, and paths relative to the repository work. Studio remembers the model selections in this browser. Clear a path and leave the field to restore its bundled default.
+
+Use **Generate → Model manager** to inspect the bundled Gemma, SD-Turbo, and Kokoro files, their expected sizes, capabilities, sources, pinned revisions, licences, and current usage. Downloads require reviewing and accepting the linked terms, are never automatic, and are verified before installation. Removal warns when a model is configured and deletes only files that still match the manager's pinned checksums. The manager handles model files; use `pnpm setup:local` for the local runtimes and packages.
 
 | Stage         | What to select                                                                                                                                                                                                                                                                                                                               |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

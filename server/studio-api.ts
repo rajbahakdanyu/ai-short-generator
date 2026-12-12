@@ -42,6 +42,12 @@ import {
   saveJob,
 } from './jobs.ts';
 import {
+  downloadManagedModel,
+  inspectManagedModels,
+  modelDownloadTotal,
+  removeManagedModel,
+} from './model-manager.ts';
+import {
   prepareLocalJob,
   providerFingerprint,
   queueExport,
@@ -57,6 +63,8 @@ import {
   localMode,
   localPrepareRequest,
   localTimingRequest,
+  modelInstallRequest,
+  modelRemovalRequest,
   paidPreflightRequest,
   paidRequest,
   rewriteRequest,
@@ -528,6 +536,15 @@ async function sendJobResource(
 export function studioApi(): Plugin {
   const runner = createJobRunner();
   const busy = (res: ServerResponse) => json(res, 409, {error: 'Another generation is running.'});
+  type ModelDownloadRecord = {
+    status: 'downloading' | 'complete' | 'failed' | 'cancelled';
+    totalBytes: number;
+    transferredBytes: number;
+    error?: string;
+  };
+  const modelDownloads = new Map<string, ModelDownloadRecord>();
+  const modelDownloadControllers = new Map<string, AbortController>();
+  const modelBusy = (res: ServerResponse) => json(res, 409, {error: 'Another Studio task is running.'});
 
   async function launch(res: ServerResponse, prepare: () => Promise<PendingJob>) {
     if (!runner.claim()) return busy(res);
@@ -561,9 +578,41 @@ export function studioApi(): Plugin {
     json(res, 200, {});
   }
 
+  function modelIdFromPath(path: string, suffix?: string) {
+    const pattern = suffix
+      ? new RegExp(`^/api/studio/models/([a-z0-9-]+)/${suffix}$`)
+      : /^\/api\/studio\/models\/([a-z0-9-]+)$/;
+    return path.match(pattern)?.[1];
+  }
+
+  function startModelDownload(res: ServerResponse, id: string, licenseAccepted: boolean) {
+    const totalBytes = modelDownloadTotal(id);
+    if (!runner.claim()) return modelBusy(res);
+    const controller = new AbortController();
+    const state: ModelDownloadRecord = {status: 'downloading', totalBytes, transferredBytes: 0};
+    modelDownloads.set(id, state);
+    modelDownloadControllers.set(id, controller);
+    void downloadManagedModel(id, licenseAccepted, controller.signal, (bytes) => {
+      state.transferredBytes += bytes;
+    })
+      .then(() => {
+        state.status = 'complete';
+      })
+      .catch((error: unknown) => {
+        state.status = controller.signal.aborted ? 'cancelled' : 'failed';
+        state.error = controller.signal.aborted ? 'Model download cancelled.' : errorMessage(error);
+      })
+      .finally(() => {
+        modelDownloadControllers.delete(id);
+        runner.release();
+      });
+    return json(res, 202, {id});
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse, path: string) {
     const {id, resource} = jobRoute(path);
     if (req.method === 'GET') {
+      if (path === '/api/studio/models/downloads') return json(res, 200, Object.fromEntries(modelDownloads));
       if (path === '/api/studio/jobs') return json(res, 200, await listJobs(runner.activeId));
       const job = id && (runner.activeJob(id) ?? (await readJob(id)));
       return id && job ? sendJobResource(req, res, id, job, resource) : notFound(res);
@@ -573,6 +622,37 @@ export function studioApi(): Plugin {
       return json(res, 403, {error: 'Studio request header missing.'});
     if (req.method === 'POST' && path === '/api/studio/diagnostics')
       return json(res, 200, await collectDiagnostics(await readJson(req)));
+    if (req.method === 'POST' && path === '/api/studio/models')
+      return json(res, 200, {
+        models: await inspectManagedModels(await readJson(req)),
+        downloads: Object.fromEntries(modelDownloads),
+      });
+    const modelInstallId = req.method === 'POST' && modelIdFromPath(path, 'install');
+    if (modelInstallId) {
+      const {licenseAccepted} = modelInstallRequest.parse(await readJson(req));
+      return startModelDownload(res, modelInstallId, licenseAccepted);
+    }
+    const modelCancelId = req.method === 'POST' && modelIdFromPath(path, 'cancel');
+    if (modelCancelId) {
+      modelDownloadTotal(modelCancelId);
+      const controller = modelDownloadControllers.get(modelCancelId);
+      if (!controller) return json(res, 409, {error: 'This model has no active download.'});
+      controller.abort();
+      return json(res, 202, {});
+    }
+    if (req.method === 'DELETE') {
+      const modelId = modelIdFromPath(path);
+      if (modelId) {
+        modelDownloadTotal(modelId);
+        if (!runner.claim()) return modelBusy(res);
+        try {
+          const input = modelRemovalRequest.parse(await readJson(req));
+          return json(res, 200, await removeManagedModel(modelId, input.settings, input.confirmUsage));
+        } finally {
+          runner.release();
+        }
+      }
+    }
     if (req.method === 'POST' && path === '/api/studio/storage')
       return json(res, 200, await collectStorageReport(await readJson(req), runner.activeId));
     if (req.method === 'POST' && path === '/api/studio/timing-estimate') {

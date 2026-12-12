@@ -141,6 +141,7 @@ export type StudioDialog =
   | 'sample'
   | 'export'
   | 'diagnostics'
+  | 'model-manager'
   | 'paid'
   | 'brand-kits'
   | 'import'

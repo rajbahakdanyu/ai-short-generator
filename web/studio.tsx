@@ -20,6 +20,7 @@ import {DiagnosticsDialog} from './dialogs/diagnostics-dialog.tsx';
 import {ExportDialog} from './dialogs/export-dialog.tsx';
 import {LocalGenerationDialog} from './dialogs/local-generation-dialog.tsx';
 import {LocalReviewDialog} from './dialogs/local-review-dialog.tsx';
+import {ModelManagerDialog} from './dialogs/model-manager-dialog.tsx';
 import {
   HistoryDialog,
   OpenProjectDialog,
@@ -533,6 +534,12 @@ export function Studio() {
       />
       <LocalGenerationDialog opened={dialog === 'local'} close={closeDialog} local={local} busy={busy} />
       <DiagnosticsDialog opened={dialog === 'diagnostics'} close={closeDialog} settings={local.settings} />
+      <ModelManagerDialog
+        opened={dialog === 'model-manager'}
+        close={closeDialog}
+        settings={local.settings}
+        busy={busy}
+      />
       <PasteScriptDialog
         opened={dialog === 'script'}
         close={closeDialog}

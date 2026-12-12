@@ -39,8 +39,12 @@ export async function startJob(path: string, body?: unknown) {
   return id;
 }
 
-export function remove(path: string) {
-  return api(path, {method: 'DELETE', headers: mutationHeaders});
+export function remove(path: string, body?: unknown) {
+  return api(path, {
+    method: 'DELETE',
+    headers: body === undefined ? mutationHeaders : jsonHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 export async function exportForm(draft: Draft) {

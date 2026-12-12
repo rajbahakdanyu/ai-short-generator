@@ -25,6 +25,29 @@ function silentWav(seconds: number) {
   return wav;
 }
 
+test('model manager shows pinned model details and gates installation on licence acceptance', async ({
+  page,
+}) => {
+  const installRequests: string[] = [];
+  page.on('request', (requestEvent) => {
+    if (new URL(requestEvent.url()).pathname.includes('/models/') && requestEvent.url().endsWith('/install'))
+      installRequests.push(requestEvent.url());
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Generate', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Model manager'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Model manager'});
+  await expect(dialog.getByText('Gemma 3 1B Instruct · Q4_K_M')).toBeVisible();
+  await expect(dialog.getByText('Stable Diffusion Turbo')).toBeVisible();
+  await expect(dialog.getByText('Kokoro v1.0 ONNX')).toBeVisible();
+  const install = dialog.getByRole('button', {name: 'Verify / install'}).first();
+  await expect(install).toBeDisabled();
+  await dialog.getByRole('checkbox', {name: /Gemma Terms of Use/}).check();
+  await expect(install).toBeEnabled();
+  expect(installRequests).toEqual([]);
+  await page.keyboard.press('Escape');
+});
+
 test('imports, edits, replaces narration, saves/reopens, and exports without paid requests', async ({
   page,
   request,

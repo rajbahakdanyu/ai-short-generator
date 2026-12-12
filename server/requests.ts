@@ -129,6 +129,15 @@ export const cacheClearRequest = z.object({
   expectedBytes: z.number().int().nonnegative(),
 });
 
+export const modelInstallRequest = z.object({
+  licenseAccepted: z.literal(true),
+});
+
+export const modelRemovalRequest = z.object({
+  settings: localSettings,
+  confirmUsage: z.boolean().default(false),
+});
+
 export const localMode = z.object({mode: z.enum(['direct', 'plan', 'prepare'])});
 export const localGenerationRequest = localSettings.extend({
   topic: localTopic,
