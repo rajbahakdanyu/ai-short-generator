@@ -11,13 +11,14 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import type {HardwareSuggestion} from '../../server/hardware.ts';
 import type {TimeEstimate} from '../../server/timing.ts';
 import {errorMessage} from '../../src/errors.ts';
 import {kokoroVoices} from '../../src/kokoro-voices.ts';
 import {localModelDefaults} from '../../src/local-settings.ts';
 import {storyTemplateOptions, storyTemplateSchema} from '../../src/story-templates.ts';
-import {post} from '../api.ts';
+import {getJson, post} from '../api.ts';
 import type {LocalGeneration} from '../local-generation-state.ts';
 
 type Settings = LocalGeneration['settings'];
@@ -253,11 +254,73 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
 }
 
 function ModelSettings({settings, setSettings}: {settings: Settings; setSettings: SetSettings}) {
+  const [hardware, setHardware] = useState<HardwareSuggestion>();
+  const [hardwareError, setHardwareError] = useState('');
+  const [loadingHardware, setLoadingHardware] = useState(true);
+  useEffect(() => {
+    let active = true;
+    void getJson<HardwareSuggestion>('hardware')
+      .then((suggestion) => {
+        if (active) setHardware(suggestion);
+      })
+      .catch((problem: unknown) => {
+        if (active) setHardwareError(errorMessage(problem));
+      })
+      .finally(() => {
+        if (active) setLoadingHardware(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const model = (field: keyof typeof localModelDefaults, label: string) => (
     <ModelInput field={field} label={label} settings={settings} setSettings={setSettings} />
   );
   return (
     <div className="generation-fields">
+      <Alert color={hardware?.compatibility === 'documented-baseline' ? 'blue' : 'yellow'}>
+        <Group justify="space-between" align="flex-start">
+          <div>
+            <Text fw={600}>{hardware?.title ?? 'Hardware-aware starting point'}</Text>
+            {hardware && (
+              <>
+                <Text size="sm">
+                  Detected {hardware.facts.platform}/{hardware.facts.architecture} ·{' '}
+                  {hardware.facts.memoryGiB} GiB memory · {hardware.facts.logicalProcessors} logical
+                  processors.
+                </Text>
+                <Text size="sm">{hardware.guidance}</Text>
+                <Text size="sm" c="dimmed">
+                  Trade-off: {hardware.tradeoff}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {hardware.caveat} You can keep or manually change every setting below.
+                </Text>
+              </>
+            )}
+            {hardwareError && (
+              <Text size="sm" c="red" role="alert">
+                Could not load hardware suggestions: {hardwareError}
+              </Text>
+            )}
+            {loadingHardware && <Text size="sm">Measuring local hardware…</Text>}
+          </div>
+          <Button
+            variant="default"
+            loading={loadingHardware}
+            disabled={!hardware}
+            onClick={() =>
+              hardware &&
+              setSettings({
+                ...settings,
+                ...hardware.recommendation,
+              })
+            }
+          >
+            Apply suggestion
+          </Button>
+        </Group>
+      </Alert>
       <fieldset>
         <legend>Script</legend>
         {model('scriptModel', 'Instruction model (.gguf)')}

@@ -1,9 +1,9 @@
 import {createHash} from 'node:crypto';
 import {readdir, readFile, stat} from 'node:fs/promises';
-import {cpus, totalmem} from 'node:os';
 import {join, resolve} from 'node:path';
 import {localSettings} from '../src/local-settings.ts';
 import type {PaidStage} from '../src/paid.ts';
+import {detectHardware} from './hardware.ts';
 
 const historyLimit = 200;
 
@@ -27,13 +27,13 @@ function hash(value: unknown) {
 }
 
 export function hardwareTimingKey() {
-  const processors = cpus();
+  const {facts, cpuModel} = detectHardware();
   return hash({
-    platform: process.platform,
-    arch: process.arch,
-    cpuModel: processors[0]?.model,
-    cpuCount: processors.length,
-    memoryGiB: Math.round(totalmem() / 1024 ** 3),
+    platform: facts.platform,
+    arch: facts.architecture,
+    cpuModel,
+    cpuCount: facts.logicalProcessors,
+    memoryGiB: facts.memoryGiB,
   });
 }
 

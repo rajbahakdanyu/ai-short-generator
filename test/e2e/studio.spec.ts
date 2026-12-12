@@ -48,6 +48,41 @@ test('model manager shows pinned model details and gates installation on licence
   await page.keyboard.press('Escape');
 });
 
+test('hardware recommendations remain advisory until explicitly applied', async ({page}) => {
+  await page.route('**/api/studio/hardware', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        compatibility: 'constrained',
+        title: 'Lower-resource Apple Silicon starting point',
+        facts: {
+          platform: 'darwin',
+          architecture: 'arm64',
+          logicalProcessors: 8,
+          memoryGiB: 8,
+        },
+        recommendation: {format: 'animated', imagePreset: 'turbo', scenes: 3},
+        guidance: 'Start with animated diagrams.',
+        tradeoff: 'Animated diagrams replace generated illustrations.',
+        caveat: 'Hardware checks are heuristics.',
+      }),
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Generate', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Local model settings'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Local generation'});
+  await expect(dialog.getByText('Lower-resource Apple Silicon starting point')).toBeVisible();
+  await dialog.getByRole('tab', {name: 'Short settings'}).click();
+  await expect(dialog.getByLabel('Video format')).toHaveValue('illustrated');
+  await dialog.getByRole('tab', {name: 'Local models'}).click();
+  await dialog.getByRole('button', {name: 'Apply suggestion'}).click();
+  await dialog.getByRole('tab', {name: 'Short settings'}).click();
+  await expect(dialog.getByLabel('Video format')).toHaveValue('animated');
+  await page.keyboard.press('Escape');
+});
+
 test('imports, edits, replaces narration, saves/reopens, and exports without paid requests', async ({
   page,
   request,

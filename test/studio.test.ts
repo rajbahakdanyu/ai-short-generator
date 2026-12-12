@@ -598,6 +598,12 @@ test('Studio API guards requests and shares one generation slot', async () => {
         ['ready', 'missing', 'error', 'not-required'].includes(check.status),
       ),
     );
+    const hardware = await expect('hardware', 200, undefined);
+    assert.equal(typeof hardware.facts.platform, 'string');
+    assert.equal(typeof hardware.facts.architecture, 'string');
+    assert.equal(typeof hardware.facts.logicalProcessors, 'number');
+    assert.equal(typeof hardware.facts.memoryGiB, 'number');
+    assert.ok(['documented-baseline', 'constrained', 'untested'].includes(hardware.compatibility));
     const models = await expect('models', 200, undefined, {
       method: 'POST',
       headers,

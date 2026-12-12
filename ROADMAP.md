@@ -490,6 +490,15 @@ verified managed files; unknown, modified, and symlinked paths are preserved.
 The existing setup scripts also ask for licence confirmation and verify
 downloaded files. Runtime packages remain a separate setup responsibility.
 
+**Completed: #32, hardware-aware suggestions.** Local model settings show a
+starting point based on detected platform, architecture, logical processor
+count, and installed memory. The documented Apple Silicon baseline suggests
+illustrated SD-Turbo; lower-memory or low-thread-count Apple Silicon and
+undocumented platforms suggest animated diagrams and explain the visual
+trade-off. Suggestions are never applied automatically, all settings remain
+editable, and the UI states
+that these heuristics do not measure GPU memory or guarantee performance.
+
 | Idea | Work                           | Completion criteria                                                                                                                          |
 | ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | #36  | Generation preflight           | Shows local/remote destinations, work to regenerate/reuse, capabilities, and cost assumptions before starting.                               |
@@ -498,7 +507,7 @@ downloaded files. Runtime packages remain a separate setup responsibility.
 | #34  | Timing breakdown and estimates | **Complete:** measured job/stage times and historical estimates match providers, models, settings, and hardware where relevant.              |
 | #40  | Diagnostics wizard             | **Complete:** checks runtime and configured local-generation dependencies with actionable, read-only guidance.                               |
 | #31  | Model manager                  | **Complete:** pinned model metadata and usage, explicit licence acceptance, verified downloads, and dependency-aware, checksum-safe removal. |
-| #32  | Hardware-aware suggestions     | Settings are based on measured capabilities and tested compatibility, with a manual override and clear trade-offs.                           |
+| #32  | Hardware-aware suggestions     | **Complete:** measured platform/RAM/CPU heuristics, untested-platform warnings, explicit application, and visible trade-offs.                |
 | #33  | Quick-draft mode               | Low-cost drafts are visibly identified; upgrading approved scenes shows what changes and what additional work/cost is required.              |
 | #28  | Job queue                      | Initially preserve one active worker; queued jobs can be reordered/cancelled and survive restart without persisting tab-only secrets.        |
 | #29  | Batch topics                   | Imports create reviewable storyboards; batch media generation requires approval and enforces limits at execution time.                       |

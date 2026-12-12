@@ -23,6 +23,7 @@ import {generateNarration} from '../src/storyboard.ts';
 import {subtitleText} from '../src/subtitles.ts';
 import {visualGenerationPrompt} from '../src/visual-prompt.ts';
 import {collectDiagnostics} from './diagnostics.ts';
+import {localHardwareSuggestion} from './hardware.ts';
 import {isLocalRequest, json, mediaType, readJson, serveMedia} from './http.ts';
 import {createJobRunner, type PendingJob} from './job-runner.ts';
 import {
@@ -612,6 +613,7 @@ export function studioApi(): Plugin {
   async function route(req: IncomingMessage, res: ServerResponse, path: string) {
     const {id, resource} = jobRoute(path);
     if (req.method === 'GET') {
+      if (path === '/api/studio/hardware') return json(res, 200, localHardwareSuggestion());
       if (path === '/api/studio/models/downloads') return json(res, 200, Object.fromEntries(modelDownloads));
       if (path === '/api/studio/jobs') return json(res, 200, await listJobs(runner.activeId));
       const job = id && (runner.activeJob(id) ?? (await readJob(id)));
