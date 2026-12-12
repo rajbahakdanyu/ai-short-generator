@@ -206,6 +206,12 @@ charge approval, shares Studio's generation lock, and applies the new asset only
 after a successful response. Failed generation leaves the existing visual
 untouched.
 
+**Completed: #27, scene version history.** Explicit snapshots retain complete
+scene metadata and self-contained media, with a five-version per-scene limit,
+comparison, restore, and deletion. Deleting a scene clears its history. Restore
+is one undoable draft edit, and browser validation confirms saved media remains
+available after its source changes.
+
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #26  | Dependency-aware regeneration | Narration, voice, timing, visual, and style changes have documented invalidation rules; unrelated valid assets are reused.                         |

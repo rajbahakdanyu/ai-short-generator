@@ -40,6 +40,7 @@ import {
   type StudioDialog,
   secondsFor,
 } from './model.ts';
+import {clearSceneVersions} from './scene-history.ts';
 import {exportIssue, newRecording, patchSceneWithInvalidation} from './scene-state.ts';
 
 const PaidDialog = lazy(async () => ({default: (await import('./dialogs/paid-dialog.tsx')).PaidDialog}));
@@ -84,6 +85,13 @@ export function Studio() {
     }));
   }
 
+  function restoreSceneVersion(version: DraftScene) {
+    setDraft((current) => ({
+      ...current,
+      scenes: current.scenes.map((item) => (item.id === version.id ? structuredClone(version) : item)),
+    }));
+  }
+
   function moveScene(delta: number) {
     setDraft((current) => {
       const scenes = [...current.scenes];
@@ -105,12 +113,27 @@ export function Studio() {
     setSelectedId(next.id);
   }
 
-  function removeScene() {
-    if (!window.confirm(`Delete "${scene.name}"? You can undo this from Project > Undo.`)) return;
-    const remainder = draft.scenes.filter((item) => item.id !== scene.id);
+  async function removeScene() {
+    if (draft.scenes.length === 1) return;
+    if (
+      !window.confirm(
+        `Delete "${scene.name}" and its saved versions? Undo restores the scene, but not its version history.`,
+      )
+    )
+      return;
+    try {
+      await clearSceneVersions(scene.id);
+    } catch (problem) {
+      report(problem);
+      return;
+    }
+    const currentDraft = draftRef.current;
+    const currentIndex = currentDraft.scenes.findIndex((item) => item.id === scene.id);
+    if (currentIndex < 0) return;
+    const remainder = currentDraft.scenes.filter((item) => item.id !== scene.id);
     if (!remainder.length) return;
-    setSelectedId(remainder[Math.min(index, remainder.length - 1)].id);
-    setDraft({...draft, scenes: remainder});
+    setSelectedId(remainder[Math.min(currentIndex, remainder.length - 1)].id);
+    setDraft((current) => ({...current, scenes: current.scenes.filter((item) => item.id !== scene.id)}));
   }
 
   async function generateVoice() {
@@ -348,6 +371,7 @@ export function Studio() {
             regenerateVisual={regenerateVisual}
             visualBusy={busy}
             visualLoading={visualScene === scene.id}
+            restoreScene={restoreSceneVersion}
           />
         </div>
       </main>

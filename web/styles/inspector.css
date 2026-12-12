@@ -155,3 +155,15 @@
 .waveform-transcript {
   overflow-wrap: anywhere;
 }
+.scene-version {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px;
+}
+.scene-version-diff {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+.scene-version-value {
+  overflow-wrap: anywhere;
+}

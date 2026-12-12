@@ -111,6 +111,8 @@ Changing narration or the selected local voice marks an existing recording outda
 
 Use **Regenerate** beside a scene visual to replace only that scene's image or clip using its reviewed visual prompt. Choose/configure the image provider in the dialog; clip generation uses fal and needs `FAL_KEY` or a key entered for that request. Each request requires explicit charge consent. Cancellation after provider submission may still incur a charge. A generated replacement is applied only after a successful response; on failure the previous media remains untouched.
 
+Use **Scene history** to save up to five complete snapshots before making changes, compare a saved snapshot with the current scene, and restore it as one undoable edit. Snapshots keep private copies of their image/video and narration in this browser's IndexedDB so they remain restorable after those assets change. Delete individual versions or clear the history to free storage. Deleting a scene also clears its saved versions; undoing scene deletion does not restore that separate history.
+
 ### Audio mixing
 
 Mixing is opt-in. Projects without an enabled `audioMix` setting keep their existing playback and export behavior. Narration volume supports 0-200% (100% is unchanged; 0% mutes narration). The existing soundtrack volume control sets the music's base level.

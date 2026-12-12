@@ -27,6 +27,9 @@ const voiceOptions = Object.entries(kokoroVoices).map(([value, label]) => ({valu
 const ProviderFields = lazy(async () => ({
   default: (await import('../dialogs/provider-fields.tsx')).ProviderFields,
 }));
+const SceneVersionHistory = lazy(async () => ({
+  default: (await import('./scene-version-history.tsx')).SceneVersionHistory,
+}));
 
 function SceneActions({
   index,
@@ -248,6 +251,7 @@ export function SceneInspector({
   regenerateVisual,
   visualBusy,
   visualLoading,
+  restoreScene,
 }: {
   scene: DraftScene;
   index: number;
@@ -270,6 +274,7 @@ export function SceneInspector({
   ) => Promise<boolean>;
   visualBusy: boolean;
   visualLoading: boolean;
+  restoreScene: (scene: DraftScene) => void;
 }) {
   const narrationPicker = useRef<HTMLInputElement>(null);
   const patch = (update: Partial<DraftScene>) => patchScene(scene.id, update);
@@ -298,6 +303,9 @@ export function SceneInspector({
         <SceneActions index={index} total={total} move={moveScene} remove={removeScene} />
       </div>
       <div className="inspector-body">
+        <Suspense fallback={<span>Loading scene history…</span>}>
+          <SceneVersionHistory scene={scene} restore={restoreScene} />
+        </Suspense>
         <TextInput
           label="Scene name"
           value={scene.name}
