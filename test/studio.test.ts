@@ -405,6 +405,12 @@ test('Studio API guards requests and shares one generation slot', async () => {
     await expect('export', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('audio-mix', 403, 'Studio request header missing.', {method: 'POST'});
     await expect('scene-visual', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('cache/clear', 403, 'Studio request header missing.', {method: 'POST'});
+    await expect('cache/clear', 404, 'Studio resource not found.');
+    const cacheDirectory = join(directory, 'output', 'local-generation-cache');
+    await mkdir(cacheDirectory, {recursive: true});
+    const cacheMarker = join(cacheDirectory, 'marker');
+    await writeFile(cacheMarker, 'cache data');
     const unapprovedVisual = await fetch(`${base}/scene-visual`, {
       method: 'POST',
       headers,
@@ -460,6 +466,8 @@ test('Studio API guards requests and shares one generation slot', async () => {
       headers,
       body: JSON.stringify({mode: 'plan', topic: 'Test', selection: {script: config}}),
     });
+    await expect('cache/clear', 409, 'Another generation is running.', {method: 'POST', headers});
+    assert.equal(await readFile(cacheMarker, 'utf8'), 'cache data');
     await expect('voice', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
     await expect('audio-mix', 409, 'Another generation is running.', {method: 'POST', headers, body: '{}'});
     await expect('scene-visual', 409, 'Another generation is running.', {
@@ -480,6 +488,8 @@ test('Studio API guards requests and shares one generation slot', async () => {
     assert.match(cancelled.error, /Provider calls already submitted may still be charged/);
     const released = await fetch(`${base}/voice`, {method: 'POST', headers, body: '{}'});
     assert.equal(released.status, 400);
+    await expect('cache/clear', 200, undefined, {method: 'POST', headers});
+    await assert.rejects(readFile(cacheMarker), {code: 'ENOENT'});
     await expect(`jobs/${id}`, 200, undefined, {method: 'DELETE', headers});
   } finally {
     await studio?.close();

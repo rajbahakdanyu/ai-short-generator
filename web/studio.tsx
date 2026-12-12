@@ -390,6 +390,8 @@ export function Studio() {
         outputs={outputs}
         open={(id) => void viewJob(id).catch(report)}
         remove={(id) => void deleteOutput(id).catch(report)}
+        busy={busy}
+        clearCache={() => post('cache/clear').then(() => undefined)}
       />
       {dialog === 'paid' && (
         <Suspense fallback={null}>
@@ -429,6 +431,7 @@ export function Studio() {
         review={local.review}
         setReview={local.setReview}
         busy={busy}
+        forceRegenerate={local.forceRegenerate}
         prepare={() => void local.prepareReview()}
       />
       <ExportDialog

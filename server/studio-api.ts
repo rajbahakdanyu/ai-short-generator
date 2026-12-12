@@ -7,6 +7,7 @@ import type {Plugin} from 'vite';
 import type {z} from 'zod';
 import {writeJson} from '../src/checkpoint.ts';
 import {errorMessage} from '../src/errors.ts';
+import {clearGenerationCache} from '../src/generation-cache.ts';
 import {localSettings} from '../src/local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from '../src/local-storyboard.ts';
 import {toWav} from '../src/media.ts';
@@ -67,7 +68,7 @@ async function resumeJob(req: IncomingMessage, id: string): Promise<PendingJob> 
   if (job.local && ['direct', 'prepare'].includes(job.local.mode) && job.draft === 'local-storyboard.json') {
     const {settings} = job.local;
     const board = await readLocalBoard(id, settings);
-    job.local = {mode: 'prepare', settings};
+    job.local = {...job.local, mode: 'prepare', settings};
     await restartJob(id, job, 'Preparing scenes');
     return {id, job, task: (signal) => prepareLocalJob(board, settings, job, id, signal)};
   }
@@ -104,7 +105,7 @@ async function prepareLocal({planId: id, board: approved}: z.infer<typeof localP
     throw new Error('Review a completed local storyboard before preparing scenes.');
   const settings = localSettings.parse(job.local.settings);
   const board = localStoryboardSchema(settings).parse(approved) as LocalStoryboard;
-  job.local = {mode: 'prepare', settings};
+  job.local = {...job.local, mode: 'prepare', settings};
   job.progress = 0;
   job.detail = 'Preparing approved storyboard';
   await writeJson(join(jobDirectory(id), 'local-storyboard.json'), {...board, settings});
@@ -115,12 +116,16 @@ async function prepareLocal({planId: id, board: approved}: z.infer<typeof localP
 async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   const decoded = await readJson(req);
   if (localMode.parse(decoded).mode === 'prepare') return prepareLocal(localPrepareRequest.parse(decoded));
-  const {topic, mode, ...settings} = localGenerationRequest.parse(decoded);
+  const {topic, mode, forceRegenerate, ...settings} = localGenerationRequest.parse(decoded);
   const id = randomUUID();
   const job = await createJob(id);
-  job.local = {mode, settings};
+  job.local = {mode, settings, forceRegenerate};
   await saveJob(id, job);
-  return {id, job, task: (signal) => runLocalJob(topic, mode, settings, job, id, signal)};
+  return {
+    id,
+    job,
+    task: (signal) => runLocalJob(topic, mode, settings, job, id, signal, forceRegenerate),
+  };
 }
 
 async function startPaid(req: IncomingMessage): Promise<PendingJob> {
@@ -355,6 +360,15 @@ export function studioApi(): Plugin {
     if (req.method !== 'POST' && req.method !== 'DELETE') return notFound(res);
     if (req.headers['x-short-studio'] !== '1')
       return json(res, 403, {error: 'Studio request header missing.'});
+    if (req.method === 'POST' && path === '/api/studio/cache/clear') {
+      if (!runner.claim()) return busy(res);
+      try {
+        await clearGenerationCache();
+        return json(res, 200, {});
+      } finally {
+        runner.release();
+      }
+    }
     if (req.method === 'DELETE')
       return id && !resource ? removeJob(res, id) : json(res, 404, {error: 'Job not found.'});
     if (id && resource === 'cancel' && runner.cancel(id)) return json(res, 202, {});

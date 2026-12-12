@@ -7,6 +7,12 @@ import {promisify} from 'node:util';
 import {z} from 'zod';
 import {writeJson} from './checkpoint.ts';
 import {diagramSchema} from './diagram.tsx';
+import {
+  findCachedArtifact,
+  generationCacheDirectory,
+  restoreCachedArtifact,
+  storeCachedArtifact,
+} from './generation-cache.ts';
 import {hasReusableLocalStage, localStageFingerprint, saveLocalStage, sha256File} from './local-recovery.ts';
 import {localSettings} from './local-settings.ts';
 import {type LocalStoryboard, localStoryboardSchema} from './local-storyboard.ts';
@@ -65,6 +71,11 @@ async function sourceSignatures(paths: string[]) {
   return Promise.all(paths.map(async (path) => ({path: basename(path), sha256: await sha256File(path)})));
 }
 
+async function ffmpegVersion(signal?: AbortSignal) {
+  const {stdout} = await execute('ffmpeg', ['-version'], {signal, timeout: 10_000});
+  return stdout.split(/\r?\n/, 1)[0];
+}
+
 export async function planLocalTopic(
   topic: string,
   report: (message: string) => void,
@@ -120,13 +131,17 @@ export async function prepareLocalStoryboard(
   report: (message: string) => void,
   signal?: AbortSignal,
   options?: z.input<typeof localSettings>,
+  generationOptions: {forceRegenerate?: boolean} = {},
 ) {
   const settings = localSettings.parse(options ?? {});
+  const forceRegenerate = generationOptions.forceRegenerate ?? false;
+  const cacheDirectory = generationCacheDirectory();
   const validatedBoard = localStoryboardSchema(settings).parse(board) as LocalStoryboard;
   for (const scene of validatedBoard.scenes)
     narrationText.parse(applyPronunciations(scene.narration, validatedBoard.pronunciations));
   const animated = settings.format === 'animated';
   const {imageModel, speech, python} = await checkLocalModels(settings);
+  const ffmpeg = await ffmpegVersion(signal);
   const sceneMedia = validatedBoard.scenes.map((scene, index) => ({
     ...scene,
     kokoroVoice: settings.voice,
@@ -143,6 +158,9 @@ export async function prepareLocalStoryboard(
   const visualModel = animated ? undefined : await modelSignature(imageModel);
   const visualSources = await sourceSignatures([
     fileURLToPath(import.meta.resolve('../scripts/recovery.py')),
+    fileURLToPath(import.meta.resolve('../package.json')),
+    fileURLToPath(import.meta.resolve('../pnpm-lock.yaml')),
+    fileURLToPath(import.meta.resolve('../scripts/setup-topic.sh')),
     fileURLToPath(import.meta.resolve('./local-topic.ts')),
     fileURLToPath(import.meta.resolve('./local-settings.ts')),
     ...(animated
@@ -153,27 +171,34 @@ export async function prepareLocalStoryboard(
         ]
       : [fileURLToPath(import.meta.resolve('../scripts/local-images.py'))]),
   ]);
-  const visualStages = await Promise.all(
-    validatedBoard.scenes.map(async (scene, index) => {
-      const fingerprint = localStageFingerprint({
-        type: 'local-visual-v1',
-        format: settings.format,
-        visual: 'diagram' in scene ? scene.diagram : scene.imagePrompt,
-        style: animated ? undefined : settings.style,
-        imagePreset: animated ? undefined : settings.imagePreset,
-        modelPath: animated ? undefined : settings.imageModel,
-        model: visualModel,
-        sources: visualSources,
-      });
-      const artifact = join(
-        directory,
-        animated ? `diagram-${index + 1}.mp4` : `illustration-${index + 1}.png`,
-      );
-      const reusable = await hasReusableLocalStage(directory, `visual-${index + 1}`, fingerprint, artifact);
-      if (reusable) report(`Reusing completed visual for scene ${index + 1}`);
-      return {index, fingerprint, artifact, reusable};
-    }),
-  );
+  const visualStages: {index: number; fingerprint: string; artifact: string; reusable: boolean}[] = [];
+  for (const [index, scene] of validatedBoard.scenes.entries()) {
+    const fingerprint = localStageFingerprint({
+      type: 'local-visual-v1',
+      format: settings.format,
+      visual: 'diagram' in scene ? scene.diagram : scene.imagePrompt,
+      style: animated ? undefined : settings.style,
+      imagePreset: animated ? undefined : settings.imagePreset,
+      modelPath: animated ? undefined : settings.imageModel,
+      model: visualModel,
+      ffmpeg: animated ? ffmpeg : undefined,
+      sources: visualSources,
+    });
+    const artifact = join(directory, animated ? `diagram-${index + 1}.mp4` : `illustration-${index + 1}.png`);
+    let reusable = await hasReusableLocalStage(directory, `visual-${index + 1}`, fingerprint, artifact);
+    if (reusable) {
+      report(`Reusing completed visual for scene ${index + 1}`);
+    } else if (!forceRegenerate) {
+      const cached = await findCachedArtifact(cacheDirectory, fingerprint, animated ? 'mp4' : 'png');
+      if (cached) {
+        await restoreCachedArtifact(cached, artifact);
+        await saveLocalStage(directory, `visual-${index + 1}`, fingerprint, artifact);
+        reusable = true;
+        report(`Reusing cached visual for scene ${index + 1}`);
+      }
+    }
+    visualStages.push({index, fingerprint, artifact, reusable});
+  }
   const visualsToGenerate = visualStages.filter((stage) => !stage.reusable);
   if (visualsToGenerate.length) {
     if (animated) {
@@ -226,10 +251,21 @@ export async function prepareLocalStoryboard(
         throw new Error(`Local visual generation did not checkpoint scene ${stage.index + 1}.`);
     }
   }
+  for (const stage of visualStages)
+    await storeCachedArtifact(
+      cacheDirectory,
+      stage.fingerprint,
+      animated ? 'mp4' : 'png',
+      stage.artifact,
+      forceRegenerate,
+    );
 
   const audioModels = await Promise.all([modelSignature(speech.model), modelSignature(speech.voices)]);
   const audioSources = await sourceSignatures([
     fileURLToPath(import.meta.resolve('../scripts/recovery.py')),
+    fileURLToPath(import.meta.resolve('../package.json')),
+    fileURLToPath(import.meta.resolve('../pnpm-lock.yaml')),
+    fileURLToPath(import.meta.resolve('../scripts/setup-voice.sh')),
     fileURLToPath(import.meta.resolve('./local-topic.ts')),
     fileURLToPath(import.meta.resolve('./local-settings.ts')),
     fileURLToPath(import.meta.resolve('./storyboard.ts')),
@@ -239,26 +275,42 @@ export async function prepareLocalStoryboard(
   ]);
   const stageAssets = join(directory, '.local-stage-assets');
   await mkdir(stageAssets, {recursive: true});
-  const audioStages = await Promise.all(
-    validatedBoard.scenes.map(async (scene, index) => {
-      const spokenText = narrationText.parse(
-        applyPronunciations(scene.narration, validatedBoard.pronunciations),
-      );
-      const fingerprint = localStageFingerprint({
-        type: 'local-voice-v1',
-        narration: spokenText,
-        voice: settings.voice,
-        modelPaths: [settings.voiceModel, settings.voiceBank],
-        pronunciation: validatedBoard.pronunciations ?? [],
-        models: audioModels,
-        sources: audioSources,
-      });
-      const artifact = join(stageAssets, `scene-${index + 1}.wav`);
-      const reusable = await hasReusableLocalStage(directory, `voice-${index + 1}`, fingerprint, artifact);
-      if (reusable) report(`Reusing completed narration for scene ${index + 1}`);
-      return {index, fingerprint, artifact, reusable, spokenText};
-    }),
-  );
+  const audioStages: {
+    index: number;
+    fingerprint: string;
+    artifact: string;
+    reusable: boolean;
+    spokenText: string;
+  }[] = [];
+  for (const [index, scene] of validatedBoard.scenes.entries()) {
+    const spokenText = narrationText.parse(
+      applyPronunciations(scene.narration, validatedBoard.pronunciations),
+    );
+    const fingerprint = localStageFingerprint({
+      type: 'local-voice-v1',
+      narration: spokenText,
+      voice: settings.voice,
+      modelPaths: [settings.voiceModel, settings.voiceBank],
+      pronunciation: validatedBoard.pronunciations ?? [],
+      models: audioModels,
+      ffmpeg,
+      sources: audioSources,
+    });
+    const artifact = join(stageAssets, `scene-${index + 1}.wav`);
+    let reusable = await hasReusableLocalStage(directory, `voice-${index + 1}`, fingerprint, artifact);
+    if (reusable) {
+      report(`Reusing completed narration for scene ${index + 1}`);
+    } else if (!forceRegenerate) {
+      const cached = await findCachedArtifact(cacheDirectory, fingerprint, 'wav');
+      if (cached) {
+        await restoreCachedArtifact(cached, artifact);
+        await saveLocalStage(directory, `voice-${index + 1}`, fingerprint, artifact);
+        reusable = true;
+        report(`Reusing cached narration for scene ${index + 1}`);
+      }
+    }
+    audioStages.push({index, fingerprint, artifact, reusable, spokenText});
+  }
   const audioToGenerate: typeof audioStages = [];
   for (const stage of audioStages) {
     if (stage.reusable) continue;
@@ -298,7 +350,8 @@ export async function prepareLocalStoryboard(
     )
       throw new Error(`Local narration generation did not checkpoint scene ${stage.index + 1}.`);
   }
-
+  for (const stage of audioStages)
+    await storeCachedArtifact(cacheDirectory, stage.fingerprint, 'wav', stage.artifact, forceRegenerate);
   const prepared = audioStages.map(({artifact}) => ({voice: artifact}));
   const project = await buildStoryboard(
     await readStoryboard(path),

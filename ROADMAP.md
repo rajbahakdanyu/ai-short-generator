@@ -5,8 +5,7 @@ to implement them all in one change. Numbers below match the original idea list.
 Deliver independently useful milestones and keep the existing local-first
 workflow working throughout.
 
-**Current delivery scope: stop after Phase 1.** Later phases remain planned;
-do not begin Phase 2 as part of this implementation pass.
+**Current delivery scope: Phase 2 is complete.** Phase 3 and later remain planned.
 
 ## First milestone: subtitle delivery
 
@@ -128,9 +127,8 @@ mix. Timing survives reload, editable drafts, and prepared-project round trips.
 Actual MP4 frames before, during, and after edited cues agree with the saved
 timings, which are also preserved in exported SRT/VTT.
 
-**This implementation pass stops here, before Phase 2.** Phase 1's automatic
-alignment and dependent karaoke remain deferred pending engine/model approval;
-they are not considered complete.
+Phase 1's automatic alignment and dependent karaoke remain deferred pending
+engine/model approval; they are not considered complete.
 
 Other entries below remain planned, not implemented.
 
@@ -217,6 +215,16 @@ before direct media preparation, checkpoints each completed visual and narration
 stage, and resumes only when settings, model-file signatures, processing
 sources, and artifact hashes match. Visual and raw narration outputs are written
 atomically, so interrupted work does not promote partial files.
+
+**Completed: #35, generation cache.** Local visuals and narration are reused
+across jobs when their reviewed content, settings, model-file signatures,
+dependency manifests, pinned local-runtime setup, processing sources, and
+relevant FFmpeg version match. Cached artifacts are content-verified and restored
+atomically. Users can bypass the shared cache while retaining same-job recovery,
+or explicitly clear only the reusable cache; the clear action shares Studio's
+generation lock. Tests cover cache integrity, replacement, cleanup boundaries,
+API authorization, and lock behavior.
+The Snyk scan could not run because its tool and CLI are unavailable.
 
 | Idea | Work                          | Completion criteria                                                                                                                                |
 | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -38,6 +38,7 @@ export function useLocalGeneration({
   const [tab, setTab] = useState<string | null>('short');
   const [topic, setTopic] = useState('');
   const [factChecked, setFactChecked] = useState(false);
+  const [forceRegenerate, setForceRegenerate] = useState(false);
   const [review, setReview] = useState<LocalReview>();
 
   function open(next: LocalTab, suggestedTopic?: string) {
@@ -53,10 +54,12 @@ export function useLocalGeneration({
       const id = await startJob('local', {
         mode: reviewFirst ? 'plan' : 'direct',
         topic,
+        forceRegenerate,
         ...settings,
         style: settings.style.trim() || undefined,
       });
       setJob({id, phase: 'Preparing scenes', progress: 0});
+      if (!reviewFirst) setForceRegenerate(false);
     } catch (issue) {
       setJob(failedJob(issue));
     }
@@ -68,7 +71,11 @@ export function useLocalGeneration({
       return;
     }
     try {
-      const {manifest} = await getJson<{manifest: Manifest}>(`jobs/${id}/draft`);
+      const [{manifest}, status] = await Promise.all([
+        getJson<{manifest: Manifest}>(`jobs/${id}/draft`),
+        getJson<Job>(`jobs/${id}`),
+      ]);
+      setForceRegenerate(status.forceRegenerate ?? false);
       setReview({
         id,
         board: {
@@ -94,6 +101,7 @@ export function useLocalGeneration({
       await post('local', {mode: 'prepare', planId: review.id, board: review.board});
       setJob({id: review.id, phase: 'Preparing scenes', progress: 0});
       setReview(undefined);
+      setForceRegenerate(false);
     } catch (issue) {
       setJob(failedJob(issue, {id: review.id, hasStoryboard: true}));
     }
@@ -108,6 +116,8 @@ export function useLocalGeneration({
     setTopic,
     factChecked,
     setFactChecked,
+    forceRegenerate,
+    setForceRegenerate,
     review,
     setReview,
     open,

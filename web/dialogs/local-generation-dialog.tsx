@@ -111,6 +111,12 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
         />
       )}
       <Checkbox
+        label="Force regenerate local media"
+        description="Bypass the shared generation cache. Completed stages in this job can still resume after interruption."
+        checked={local.forceRegenerate}
+        onChange={(event) => local.setForceRegenerate(event.currentTarget.checked)}
+      />
+      <Checkbox
         label="I will fact-check the generated narration before publishing"
         description="Local models can state incorrect facts. Studio does not verify claims."
         checked={factChecked}

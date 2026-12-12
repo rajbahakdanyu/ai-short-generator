@@ -45,6 +45,7 @@ export type Job = {
   startedAt?: number;
   resumable?: boolean;
   resumeNeedsProviders?: boolean;
+  forceRegenerate?: boolean;
   usage?: {script: number; visual: number; voice: number};
   spendingLimit?: number;
   estimatedSpend?: number;

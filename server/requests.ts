@@ -82,6 +82,7 @@ export const localMode = z.object({mode: z.enum(['direct', 'plan', 'prepare'])})
 export const localGenerationRequest = localSettings.extend({
   topic: localTopic,
   mode: z.enum(['direct', 'plan']),
+  forceRegenerate: z.boolean().default(false),
 });
 export const localPrepareRequest = z.object({
   mode: z.literal('prepare'),

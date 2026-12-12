@@ -132,6 +132,7 @@ export function LocalReviewDialog({
   setReview,
   prepare,
   busy,
+  forceRegenerate,
 }: {
   opened: boolean;
   close: () => void;
@@ -139,6 +140,7 @@ export function LocalReviewDialog({
   setReview: Dispatch<SetStateAction<LocalReview | undefined>>;
   prepare: () => void;
   busy: boolean;
+  forceRegenerate: boolean;
 }) {
   function patchScene(index: number, patch: (scene: ReviewScene) => ReviewScene) {
     setReview(
@@ -162,6 +164,11 @@ export function LocalReviewDialog({
             {review.audience === 'general' ? 'general audience' : review.audience}. Edit the script and
             visuals before local media generation starts.
           </p>
+          {forceRegenerate && (
+            <p className="modal-note">
+              Force regenerate is enabled. Shared cached media will be bypassed for this job.
+            </p>
+          )}
           <TextInput
             label="Short title"
             maxLength={200}

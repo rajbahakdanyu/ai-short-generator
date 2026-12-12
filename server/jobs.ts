@@ -27,7 +27,11 @@ export type Job = {
   usage?: Usage;
   estimate?: Estimate;
   paid?: {mode: 'plan' | 'prepare' | 'export'; video: boolean; fingerprint: string};
-  local?: {mode: 'direct' | 'plan' | 'prepare'; settings: z.infer<typeof localSettings>};
+  local?: {
+    mode: 'direct' | 'plan' | 'prepare';
+    settings: z.infer<typeof localSettings>;
+    forceRegenerate?: boolean;
+  };
 };
 
 const writes = new Map<string, Promise<void>>();
@@ -96,6 +100,7 @@ export function jobStatus(job: Job) {
     estimatedSpend: job.usage && job.estimate ? estimatedSpend(job.usage, job.estimate) : undefined,
     resumable: isResumable(job),
     resumeNeedsProviders: !!job.paid,
+    forceRegenerate: job.local?.forceRegenerate ?? false,
     hasVideo: !!job.file,
     hasDraft: !!job.draft,
     hasCaptions: job.draft === 'project.json',

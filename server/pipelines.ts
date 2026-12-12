@@ -54,6 +54,7 @@ export async function runLocalJob(
   job: Job,
   id: string,
   signal: AbortSignal,
+  forceRegenerate = false,
 ) {
   const directory = jobDirectory(id);
   if (mode === 'plan') {
@@ -66,7 +67,7 @@ export async function runLocalJob(
   }
   const parsedSettings = localSettings.parse(settings);
   const board = await planLocalTopic(topic, reporter(job), signal, parsedSettings);
-  job.local = {mode: 'prepare', settings: parsedSettings};
+  job.local = {mode: 'prepare', settings: parsedSettings, forceRegenerate};
   job.draft = 'local-storyboard.json';
   await writeJson(join(directory, 'local-storyboard.json'), {...board, settings});
   await saveJob(id, job);
@@ -84,7 +85,9 @@ export async function prepareLocalJob(
   await saveProject(
     job,
     directory,
-    await prepareLocalStoryboard(board, directory, reporter(job), signal, settings),
+    await prepareLocalStoryboard(board, directory, reporter(job), signal, settings, {
+      forceRegenerate: job.local?.forceRegenerate,
+    }),
   );
   await renderJob(job, id, signal);
 }

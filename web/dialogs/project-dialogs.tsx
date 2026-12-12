@@ -1,4 +1,4 @@
-import {ActionIcon, Button, Modal, Textarea} from '@mantine/core';
+import {ActionIcon, Alert, Button, Group, Modal, Textarea} from '@mantine/core';
 import {Trash2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 import {errorMessage} from '../../src/errors.ts';
@@ -92,15 +92,61 @@ export function HistoryDialog({
   outputs,
   open,
   remove,
+  busy,
+  clearCache,
 }: {
   opened: boolean;
   close: () => void;
   outputs: JobSummary[];
   open: (id: string) => void;
   remove: (id: string) => void;
+  busy: boolean;
+  clearCache: () => Promise<void>;
 }) {
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheMessage, setCacheMessage] = useState<{error: boolean; text: string}>();
+
+  async function clearGenerationCache() {
+    if (
+      !window.confirm(
+        'Delete reusable local-generation cache files? Saved jobs and active-job recovery are not affected.',
+      )
+    )
+      return;
+    setClearingCache(true);
+    setCacheMessage(undefined);
+    try {
+      await clearCache();
+      setCacheMessage({error: false, text: 'Reusable generation cache cleared.'});
+    } catch (problem) {
+      setCacheMessage({error: true, text: errorMessage(problem)});
+    } finally {
+      setClearingCache(false);
+    }
+  }
+
   return (
     <Modal opened={opened} title="Generation history" onClose={close}>
+      <Group justify="space-between" mb="md">
+        <p className="modal-note">
+          Reusable local media is stored separately from jobs. Clearing it does not delete saved job outputs
+          or recovery stages.
+        </p>
+        <Button
+          variant="default"
+          color="red"
+          loading={clearingCache}
+          disabled={busy || clearingCache}
+          onClick={() => void clearGenerationCache()}
+        >
+          Clear reusable cache
+        </Button>
+      </Group>
+      {cacheMessage && (
+        <Alert mb="md" color={cacheMessage.error ? 'red' : 'green'} title="Generation cache">
+          {cacheMessage.text}
+        </Alert>
+      )}
       {!outputs.length && <p className="modal-note">Studio jobs appear here after you start generation.</p>}
       {outputs.map((output) => (
         <ListItem

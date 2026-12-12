@@ -110,11 +110,13 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
     const planned = await request('local', {
       ...settings,
       mode: 'plan',
+      forceRegenerate: true,
       topic: 'How do rainbows form?',
     });
     assert.equal(planned.response.status, 202);
     const complete = await waitFor(planned.body.id, 'Complete');
     assert.equal(complete.hasStoryboard, true);
+    assert.equal(complete.forceRegenerate, true);
     const generated = await request(`jobs/${planned.body.id}/draft`);
     assert.equal(generated.body.kind, 'local-storyboard');
     assert.deepEqual(generated.body.manifest.scenes, board.scenes);
@@ -155,6 +157,7 @@ process.stdout.write(${JSON.stringify(JSON.stringify(board))});
     const persisted = await request(`jobs/${planned.body.id}/draft`);
     assert.deepEqual(persisted.body.manifest, {...editedBoard, settings});
     assert.equal(failed.localMode, 'prepare');
+    assert.equal(failed.forceRegenerate, true);
 
     const parsed = localStoryboardSchema(settings).parse(editedBoard);
     assert.deepEqual(parsed, editedBoard);
