@@ -388,6 +388,7 @@ export function Studio() {
             index={index}
             total={draft.scenes.length}
             scriptModel={local.settings.scriptModel}
+            hasSourceMaterial={!!draft.sourceMaterial?.trim()}
             patchScene={patchScene}
             moveScene={moveScene}
             removeScene={removeScene}

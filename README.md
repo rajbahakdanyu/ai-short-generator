@@ -33,6 +33,8 @@ Local and paid topic planning also accept a total target duration. The planner d
 
 Set a shared art direction when planning local or paid visuals, then add a per-scene override in storyboard review or the scene inspector. The shared direction and overrides travel with project exports and are applied when generating or regenerating visuals.
 
+Local and paid storyboard planning accept optional pasted source passages and links. The script model is prompted to cite supplied material in each scene and flag unsupported claims for review; source text and per-scene review status are saved with the project. Studio does not fetch URLs or verify facts. Compare each narration with its sources and mark it verified in the scene inspector; changing its narration, source notes, or shared source material clears that status.
+
 **Want to explore first?** The editor opens with a narrated black-hole sample. Click Play in the preview to watch it, select a scene to edit it, or click **Export MP4** to render the current draft. To try just the editor and sample before downloading models, install Node.js, pnpm and FFmpeg, then run `pnpm install --frozen-lockfile` and `pnpm studio`. The first export may download the rendering browser.
 
 ### Make an animated developer explainer

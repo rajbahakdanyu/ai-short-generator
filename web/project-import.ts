@@ -13,6 +13,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
   const {
     title,
     artDirection,
+    sourceMaterial,
     aspectRatio,
     exportQuality,
     scenes,
@@ -29,6 +30,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
   return {
     title,
     artDirection,
+    sourceMaterial,
     aspectRatio,
     exportQuality,
     scenes: await Promise.all(
@@ -36,6 +38,7 @@ async function loadStoryboard(input: unknown, load: LoadAsset): Promise<Draft> {
         ...namedScene(scene.narration, index),
         name: scene.name ?? `Scene ${index + 1}`,
         sources: scene.sources,
+        sourceVerified: scene.sourceVerified,
         imagePrompt: scene.imagePrompt,
         artDirectionOverride: scene.artDirectionOverride,
         videoStart: scene.videoStart,
@@ -75,6 +78,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
   const {
     title,
     artDirection,
+    sourceMaterial,
     aspectRatio,
     exportQuality,
     scenes,
@@ -92,6 +96,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
   return {
     title,
     artDirection,
+    sourceMaterial,
     aspectRatio,
     exportQuality,
     scenes: await Promise.all(
@@ -109,6 +114,7 @@ async function loadProject(input: unknown, load: LoadAsset): Promise<Draft> {
           ...namedScene(scene.narration, index),
           name: scene.name ?? `Scene ${index + 1}`,
           sources: scene.sources,
+          sourceVerified: scene.sourceVerified,
           imagePrompt: scene.imagePrompt,
           artDirectionOverride: scene.artDirectionOverride,
           videoStart: scene.videoStart,

@@ -368,17 +368,23 @@ with the current opening and explicitly keep it or choose an alternative before
 media generation; only scene one's narration changes, and later-scene narration
 changes invalidate stale options.
 
-| Idea | Work                        | Completion criteria                                                                                                                             |
-| ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                                |
-| #12  | Story structure templates   | Templates define editable beat structures, not rigid finished scripts; user content survives switching or cancelling.                           |
-| #13  | Duration budgeting          | Planned scene budgets are compared with measured speech duration; shortening or extending requires an explicit action.                          |
-| #14  | Selected-text rewrites      | Rewrites affect only selected text, support comparison/undo, and do not silently overwrite subsequent edits.                                    |
-| #15  | Source-to-storyboard        | Claims retain source passages/links; unsupported claims are marked for review. URL fetching needs content limits and network-boundary controls. |
-| #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                          |
-| #18  | Reference images            | Supported providers accept user-supplied references; capability, privacy, ownership, and cost limits are visible before upload.                 |
-| #19  | Visual candidate comparison | Users approve the number/cost of candidates and choose one without losing previous assets; rejected candidates have a cleanup policy.           |
-| #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.                   |
+**Completed: #15, source-to-storyboard.** Local and paid planners accept pasted
+source passages and links; source text and per-scene review status persist
+through drafts, imports, and exports. Models are prompted to cite supplied
+material and flag unsupported claims. Editing narration or source notes clears
+verification. Studio intentionally does not fetch URLs or verify facts.
+
+| Idea | Work                        | Completion criteria                                                                                                                   |
+| ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| #11  | Hook alternatives           | Users compare several openings, keep the existing story, and approve the chosen variant before generating media.                      |
+| #12  | Story structure templates   | Templates define editable beat structures, not rigid finished scripts; user content survives switching or cancelling.                 |
+| #13  | Duration budgeting          | Planned scene budgets are compared with measured speech duration; shortening or extending requires an explicit action.                |
+| #14  | Selected-text rewrites      | Rewrites affect only selected text, support comparison/undo, and do not silently overwrite subsequent edits.                          |
+| #15  | Source-to-storyboard        | Pasted sources persist with each scene's review status; edits reset it. No URL fetching.                                              |
+| #17  | Consistent art direction    | Shared visual instructions are recorded with each scene's generation settings; a scene can deliberately override them.                |
+| #18  | Reference images            | Supported providers accept user-supplied references; capability, privacy, ownership, and cost limits are visible before upload.       |
+| #19  | Visual candidate comparison | Users approve the number/cost of candidates and choose one without losing previous assets; rejected candidates have a cleanup policy. |
+| #20  | Reusable media library      | Assets have searchable metadata, attribution/licence notes, and safe copy/reuse semantics when projects are moved or deleted.         |
 
 Source support does not imply automated fact verification. Build a review aid,
 not an unsupported truth or plagiarism score.

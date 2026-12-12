@@ -37,6 +37,7 @@ export function useLocalGeneration({
   });
   const [tab, setTab] = useState<string | null>('short');
   const [topic, setTopic] = useState('');
+  const [sourceMaterial, setSourceMaterial] = useState('');
   const [factChecked, setFactChecked] = useState(false);
   const [forceRegenerate, setForceRegenerate] = useState(false);
   const [review, setReview] = useState<LocalReview>();
@@ -55,6 +56,7 @@ export function useLocalGeneration({
       const id = await startJob('local', {
         mode: reviewFirst ? 'plan' : 'direct',
         topic,
+        sourceMaterial: sourceMaterial || undefined,
         forceRegenerate,
         ...settings,
         style: settings.style.trim() || undefined,
@@ -84,6 +86,7 @@ export function useLocalGeneration({
           artDirection:
             manifest.artDirection ??
             (manifest.settings.format === 'illustrated' ? manifest.settings.style : undefined),
+          sourceMaterial: manifest.sourceMaterial,
           scenes: manifest.scenes,
           pronunciations: manifest.pronunciations,
         },
@@ -161,6 +164,8 @@ export function useLocalGeneration({
     setTab,
     topic,
     setTopic,
+    sourceMaterial,
+    setSourceMaterial,
     factChecked,
     setFactChecked,
     forceRegenerate,

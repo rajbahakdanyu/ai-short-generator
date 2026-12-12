@@ -120,7 +120,7 @@ async function prepareLocal({planId: id, board: approved}: z.infer<typeof localP
 async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   const decoded = await readJson(req);
   if (localMode.parse(decoded).mode === 'prepare') return prepareLocal(localPrepareRequest.parse(decoded));
-  const {topic, mode, forceRegenerate, ...settings} = localGenerationRequest.parse(decoded);
+  const {topic, sourceMaterial, mode, forceRegenerate, ...settings} = localGenerationRequest.parse(decoded);
   const id = randomUUID();
   const job = await createJob(id);
   job.local = {mode, settings, forceRegenerate};
@@ -128,7 +128,7 @@ async function startLocal(req: IncomingMessage): Promise<PendingJob> {
   return {
     id,
     job,
-    task: (signal) => runLocalJob(topic, mode, settings, job, id, signal, forceRegenerate),
+    task: (signal) => runLocalJob(topic, mode, settings, job, id, signal, forceRegenerate, sourceMaterial),
   };
 }
 

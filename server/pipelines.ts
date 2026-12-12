@@ -56,10 +56,11 @@ export async function runLocalJob(
   id: string,
   signal: AbortSignal,
   forceRegenerate = false,
+  sourceMaterial?: string,
 ) {
   const directory = jobDirectory(id);
   if (mode === 'plan') {
-    const board = await planLocalTopic(topic, reporter(job), signal, settings);
+    const board = await planLocalTopic(topic, reporter(job), signal, settings, sourceMaterial);
     const parsedSettings = localSettings.parse(settings);
     await writeJson(join(directory, 'local-storyboard.json'), {...board, settings: parsedSettings});
     job.draft = 'local-storyboard.json';
@@ -67,7 +68,7 @@ export async function runLocalJob(
     return;
   }
   const parsedSettings = localSettings.parse(settings);
-  const board = await planLocalTopic(topic, reporter(job), signal, parsedSettings);
+  const board = await planLocalTopic(topic, reporter(job), signal, parsedSettings, sourceMaterial);
   job.local = {mode: 'prepare', settings: parsedSettings, forceRegenerate};
   job.draft = 'local-storyboard.json';
   await writeJson(join(directory, 'local-storyboard.json'), {...board, settings});
@@ -110,6 +111,7 @@ export async function queuePaid(
     storyTemplate?: StoryTemplate;
     storyBeats?: string;
     artDirection?: string;
+    sourceMaterial?: string;
     targetDurationSeconds?: number;
     board?: z.infer<typeof paidBoardSchema>;
   },
@@ -145,6 +147,7 @@ export async function queuePaid(
     storyTemplate: input.storyTemplate,
     storyBeats: input.storyBeats,
     artDirection: input.artDirection,
+    sourceMaterial: input.sourceMaterial,
     targetDurationSeconds: input.targetDurationSeconds,
     approvedBoard: input.board,
     async beforeRequest(stage) {
@@ -179,6 +182,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
   const {
     title,
     aspectRatio,
+    sourceMaterial,
     exportQuality,
     scenes,
     artDirection,
@@ -203,6 +207,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
     source.push({
       name: scene.name,
       sources: scene.sources,
+      sourceVerified: scene.sourceVerified,
       narration: scene.narration,
       imagePrompt: scene.imagePrompt,
       artDirectionOverride: scene.artDirectionOverride,
@@ -232,6 +237,7 @@ export async function queueExport(form: Upload, job: Job, id: string, signal: Ab
     `${JSON.stringify(
       {
         title,
+        sourceMaterial,
         artDirection,
         aspectRatio,
         exportQuality,

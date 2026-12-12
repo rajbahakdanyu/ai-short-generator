@@ -1,12 +1,13 @@
 import {z} from 'zod';
 import {type Diagram, diagramSchema} from './diagram.tsx';
 import type {localSettings} from './local-settings.ts';
-import {artDirectionOverrideSchema, artDirectionSchema} from './project.ts';
+import {artDirectionOverrideSchema, artDirectionSchema, sourceMaterialSchema} from './project.ts';
 import {type Pronunciation, pronunciationsSchema} from './pronunciation.ts';
 
 const narration = z.string().trim().min(1).max(4000);
 const sceneNotes = z.object({
   sources: z.string().max(4000).optional(),
+  sourceVerified: z.boolean().optional(),
   artDirectionOverride: artDirectionOverrideSchema.optional(),
   targetSeconds: z.number().min(0.1).max(120).optional(),
   speechSeconds: z.number().positive().max(120).optional(),
@@ -19,12 +20,14 @@ const animatedScene = z.object({narration, diagram: diagramSchema}).extend(scene
 export type LocalStoryboard = {
   title: string;
   artDirection?: string;
+  sourceMaterial?: string;
   pronunciations?: Pronunciation[];
   scenes: (
     | {
         narration: string;
         imagePrompt: string;
         sources?: string;
+        sourceVerified?: boolean;
         artDirectionOverride?: string;
         targetSeconds?: number;
         speechSeconds?: number;
@@ -33,6 +36,7 @@ export type LocalStoryboard = {
         narration: string;
         diagram: Diagram;
         sources?: string;
+        sourceVerified?: boolean;
         artDirectionOverride?: string;
         targetSeconds?: number;
         speechSeconds?: number;
@@ -50,6 +54,7 @@ export function localStoryboardSchema(settings: Pick<z.infer<typeof localSetting
   return z.object({
     title: z.string().trim().min(1).max(200),
     artDirection: artDirectionSchema.optional(),
+    sourceMaterial: sourceMaterialSchema.optional(),
     pronunciations: pronunciationsSchema.optional(),
     scenes: z
       .array(settings.format === 'animated' ? animatedScene : illustratedScene)

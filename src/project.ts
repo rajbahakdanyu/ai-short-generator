@@ -40,6 +40,7 @@ export function captionIssue(
 }
 export const artDirectionSchema = z.string().trim().max(500);
 export const artDirectionOverrideSchema = artDirectionSchema.min(1);
+export const sourceMaterialSchema = z.string().max(8000);
 export const sceneMetadata = z.object({
   name: sceneName,
   narration: narrationText,
@@ -47,6 +48,7 @@ export const sceneMetadata = z.object({
   imagePrompt: promptText.optional(),
   artDirectionOverride: artDirectionOverrideSchema.optional(),
   sources: z.string().max(4000).optional(),
+  sourceVerified: z.boolean().optional(),
   targetSeconds: z.number().min(0.1).max(120).optional(),
   speechSeconds: z.number().positive().max(120).optional(),
 });
@@ -137,6 +139,7 @@ export const storyboardSchema = z.object({
   version: projectVersion,
   title: projectTitle,
   artDirection: artDirectionSchema.optional(),
+  sourceMaterial: sourceMaterialSchema.optional(),
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   exportQuality: exportQualitySchema.optional(),
   showCaptions: z.boolean().optional(),
@@ -174,6 +177,7 @@ export const projectSchema = z
     version: projectVersion,
     title: projectTitle,
     artDirection: artDirectionSchema.optional(),
+    sourceMaterial: sourceMaterialSchema.optional(),
     aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
     exportQuality: exportQualitySchema.optional(),
     showCaptions: z.boolean().optional(),

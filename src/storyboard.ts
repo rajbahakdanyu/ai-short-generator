@@ -153,6 +153,7 @@ export async function buildStoryboard(
       scenes.push({
         name: scene.name,
         sources: scene.sources,
+        sourceVerified: scene.sourceVerified,
         artDirectionOverride: scene.artDirectionOverride,
         narration: scene.narration,
         kokoroVoice: scene.kokoroVoice,
@@ -178,6 +179,7 @@ export async function buildStoryboard(
       scenes.push({
         name: scene.name,
         sources: scene.sources,
+        sourceVerified: scene.sourceVerified,
         artDirectionOverride: scene.artDirectionOverride,
         narration: scene.narration,
         kokoroVoice: scene.kokoroVoice,
@@ -206,6 +208,7 @@ export async function buildStoryboard(
   return {
     title: board.title,
     artDirection: board.artDirection,
+    sourceMaterial: board.sourceMaterial,
     aspectRatio: board.aspectRatio,
     exportQuality: board.exportQuality,
     scenes,

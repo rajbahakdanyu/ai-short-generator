@@ -1,4 +1,4 @@
-import {Button, Modal, NativeSelect, NumberInput, Textarea, TextInput} from '@mantine/core';
+import {Button, Checkbox, Modal, NativeSelect, NumberInput, Textarea, TextInput} from '@mantine/core';
 import type {Dispatch, SetStateAction} from 'react';
 import {type LocalStoryboard, replaceStoryboardOpening} from '../../src/local-storyboard.ts';
 import {localReviewHookIsStale, localReviewNeedsHookApproval} from '../hook-review.ts';
@@ -77,12 +77,14 @@ function ReviewSceneFields({
   index,
   scene,
   animated,
+  hasSourceMaterial,
   patch,
 }: {
   id: string;
   index: number;
   scene: ReviewScene;
   animated: boolean;
+  hasSourceMaterial: boolean;
   patch: PatchScene;
 }) {
   return (
@@ -154,6 +156,21 @@ function ReviewSceneFields({
           patch((current) => ({...current, sources}));
         }}
       />
+      <Checkbox
+        label="I verified this claim against the attached sources"
+        checked={scene.sourceVerified ?? false}
+        disabled={!scene.sources?.trim() && !hasSourceMaterial}
+        onChange={(event) => {
+          const sourceVerified = event.currentTarget.checked;
+          patch((current) => ({...current, sourceVerified}));
+        }}
+      />
+      {!scene.sourceVerified && (
+        <p className="modal-note">
+          Claim needs review. Compare it with the source material or add a source note before marking it
+          verified.
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -186,7 +203,13 @@ export function LocalReviewDialog({
           ...current,
           board: {
             ...current.board,
-            scenes: current.board.scenes.map((scene, i) => (i === index ? patch(scene) : scene)),
+            scenes: current.board.scenes.map((scene, i) => {
+              if (i !== index) return scene;
+              const updated = patch(scene);
+              return updated.narration !== scene.narration || updated.sources !== scene.sources
+                ? {...updated, sourceVerified: false}
+                : updated;
+            }),
           },
         },
     );
@@ -228,6 +251,26 @@ export function LocalReviewDialog({
             onChange={(event) => {
               const title = event.currentTarget.value;
               setReview((current) => current && {...current, board: {...current.board, title}});
+            }}
+          />
+          <Textarea
+            label="Source passages and links"
+            description="Saved with this project; URLs are not fetched. Review the cited passages for each claim."
+            maxLength={8000}
+            value={review.board.sourceMaterial ?? ''}
+            onChange={(event) => {
+              const sourceMaterial = event.currentTarget.value;
+              setReview(
+                (current) =>
+                  current && {
+                    ...current,
+                    board: {
+                      ...current.board,
+                      sourceMaterial,
+                      scenes: current.board.scenes.map((scene) => ({...scene, sourceVerified: false})),
+                    },
+                  },
+              );
             }}
           />
           {review.format !== 'animated' && (
@@ -300,6 +343,7 @@ export function LocalReviewDialog({
               index={index}
               scene={scene}
               animated={review.format === 'animated'}
+              hasSourceMaterial={!!review.board.sourceMaterial?.trim()}
               patch={(update) => patchScene(index, update)}
             />
           ))}

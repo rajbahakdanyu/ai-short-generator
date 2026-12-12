@@ -187,6 +187,24 @@ export function ScenePanel({
           setDraft((current) => ({...current, artDirection: artDirection || undefined}));
         }}
       />
+      <Textarea
+        mx="md"
+        label="Source material"
+        description="Passages and links saved with this project. URLs are not fetched."
+        maxLength={8000}
+        value={draft.sourceMaterial ?? ''}
+        onChange={(event) => {
+          const sourceMaterial = event.currentTarget.value;
+          setDraft((current) => ({
+            ...current,
+            sourceMaterial: sourceMaterial || undefined,
+            scenes:
+              sourceMaterial === current.sourceMaterial
+                ? current.scenes
+                : current.scenes.map((scene) => ({...scene, sourceVerified: false})),
+          }));
+        }}
+      />
       <ExportQualitySettings
         aspectRatio={draft.aspectRatio}
         value={draft.exportQuality}

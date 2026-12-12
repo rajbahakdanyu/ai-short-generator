@@ -514,6 +514,7 @@ export function SceneInspector({
   index,
   total,
   scriptModel,
+  hasSourceMaterial,
   patchScene,
   moveScene,
   removeScene,
@@ -533,6 +534,7 @@ export function SceneInspector({
   index: number;
   total: number;
   scriptModel: string;
+  hasSourceMaterial: boolean;
   patchScene: (id: string, patch: Partial<DraftScene>) => void;
   moveScene: (delta: number) => void;
   removeScene: () => void;
@@ -703,7 +705,7 @@ export function SceneInspector({
             autosize
             maxRows={8}
             maxLength={4000}
-            onChange={(event) => patch({narration: event.currentTarget.value})}
+            onChange={(event) => patch({narration: event.currentTarget.value, sourceVerified: false})}
             onSelect={(event) => {
               const {selectionEnd, selectionStart, value} = event.currentTarget;
               if (selectionStart === selectionEnd || !value.slice(selectionStart, selectionEnd).trim()) {
@@ -825,8 +827,19 @@ export function SceneInspector({
           placeholder="Add references and note claims to verify"
           value={scene.sources ?? ''}
           maxLength={4000}
-          onChange={(event) => patch({sources: event.currentTarget.value})}
+          onChange={(event) => patch({sources: event.currentTarget.value, sourceVerified: false})}
         />
+        <Checkbox
+          label="I verified this claim against the attached sources"
+          checked={scene.sourceVerified ?? false}
+          disabled={!scene.sources?.trim() && !hasSourceMaterial}
+          onChange={(event) => patch({sourceVerified: event.currentTarget.checked})}
+        />
+        {!scene.sourceVerified && (
+          <Alert color="yellow" title="Claim needs review">
+            Compare the narration with the source material or add a source note before marking it verified.
+          </Alert>
+        )}
         <NumberInput
           label="Scene duration (seconds)"
           disabled={scene.voiceOutdated}

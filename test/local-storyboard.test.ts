@@ -175,8 +175,10 @@ if (prompt.includes('exactly three alternative opening sentences')) {
       storyTemplate: 'myth',
       storyBeats: 'State the belief. Check evidence. Explain the accurate takeaway.',
     });
+    const sourceMaterial = 'https://example.test/source - A verified passage about rainbow refraction.';
     const planned = await request('local', {
       ...settings,
+      sourceMaterial,
       mode: 'plan',
       forceRegenerate: true,
       topic: 'How do rainbows form?',
@@ -188,8 +190,10 @@ if (prompt.includes('exactly three alternative opening sentences')) {
     const generated = await request(`jobs/${planned.body.id}/draft`);
     assert.equal(generated.body.kind, 'local-storyboard');
     assert.equal(generated.body.manifest.artDirection, settings.style);
+    assert.equal(generated.body.manifest.sourceMaterial, sourceMaterial);
+    assert.equal(generated.body.manifest.scenes[0].sourceVerified, false);
     assert.deepEqual(generated.body.manifest.scenes, [
-      {...board.scenes[0], targetSeconds: settings.targetDurationSeconds},
+      {...board.scenes[0], sourceVerified: false, targetSeconds: settings.targetDurationSeconds},
     ]);
     assert.match(await readFile(join(directory, 'prompt.txt'), 'utf8'), /Target about 60 seconds/);
     assert.match(
@@ -199,6 +203,9 @@ if (prompt.includes('exactly three alternative opening sentences')) {
     assert.match(
       await readFile(join(directory, 'prompt.txt'), 'utf8'),
       /State the belief\. Check evidence\./,
+    );
+    assert.ok(
+      (await readFile(join(directory, 'prompt.txt'), 'utf8')).includes(JSON.stringify(sourceMaterial)),
     );
     const hooks = await request('hooks', {
       narrations: ['Original narration.', 'Story context.'],
@@ -219,12 +226,14 @@ if (prompt.includes('exactly three alternative opening sentences')) {
 
     const editedBoard = {
       title: 'Reviewed title',
+      sourceMaterial,
       pronunciations: [{text: 'Reviewed', sayAs: 'Ree viewed'}],
       scenes: [
         {
           narration: 'Reviewed narration.',
           imagePrompt: 'Reviewed visual prompt.',
           sources: 'Reference checked by the user.',
+          sourceVerified: false,
         },
       ],
     };

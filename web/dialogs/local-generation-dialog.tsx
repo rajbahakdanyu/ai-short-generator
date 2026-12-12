@@ -48,7 +48,7 @@ function ModelInput({
 }
 
 function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
-  const {settings, setSettings, topic, factChecked} = local;
+  const {settings, setSettings, topic, sourceMaterial, factChecked} = local;
   const illustrated = settings.format !== 'animated';
   const disabled = !topic.trim() || !factChecked || (illustrated && !settings.style.trim()) || busy;
   return (
@@ -67,6 +67,13 @@ function ShortSettings({local, busy}: {local: LocalGeneration; busy: boolean}) {
         maxLength={500}
         placeholder="How do fireflies glow?"
         onChange={(event) => local.setTopic(event.currentTarget.value)}
+      />
+      <Textarea
+        label="Source passages and links"
+        description="Optional. Paste evidence for the script; URLs are not fetched."
+        maxLength={8000}
+        value={sourceMaterial}
+        onChange={(event) => local.setSourceMaterial(event.currentTarget.value)}
       />
       <div className="generation-pair">
         <NativeSelect

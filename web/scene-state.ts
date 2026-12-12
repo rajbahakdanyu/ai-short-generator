@@ -15,11 +15,17 @@ import {type Asset, type Draft, type DraftScene, framesFor, freshScene} from './
 
 export function patchSceneWithInvalidation(scene: DraftScene, patch: Partial<DraftScene>): DraftScene {
   const narrationChanged = 'narration' in patch && patch.narration !== scene.narration;
+  const sourcesChanged = 'sources' in patch && patch.sources !== scene.sources;
   const voiceChanged =
     'kokoroVoice' in patch &&
     (patch.kokoroVoice ?? defaultKokoroVoice) !== (scene.kokoroVoice ?? defaultKokoroVoice);
   const replacesVoice = Object.hasOwn(patch, 'voice') && patch.voice !== scene.voice;
-  const updated = {...scene, ...patch};
+  const updated = {
+    ...scene,
+    ...patch,
+    sourceVerified:
+      narrationChanged || sourcesChanged ? false : (patch.sourceVerified ?? scene.sourceVerified),
+  };
   return scene.voice && !replacesVoice && patch.voiceOutdated !== false && (narrationChanged || voiceChanged)
     ? {...updated, voiceOutdated: true}
     : updated;
@@ -97,6 +103,7 @@ export function exportStoryboard(draft: Draft) {
   return {
     title: draft.title,
     artDirection: draft.artDirection,
+    sourceMaterial: draft.sourceMaterial,
     aspectRatio: draft.aspectRatio,
     exportQuality: draft.exportQuality,
     musicVolume: draft.musicVolume,
@@ -115,6 +122,7 @@ export function exportStoryboard(draft: Draft) {
     scenes: draft.scenes.map((scene) => ({
       name: scene.name,
       sources: scene.sources,
+      sourceVerified: scene.sourceVerified,
       narration: scene.narration,
       artDirectionOverride: scene.artDirectionOverride,
       kokoroVoice: scene.kokoroVoice,

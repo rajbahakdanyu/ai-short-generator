@@ -18,6 +18,7 @@ import {
   sceneFrames,
   sceneMetadata,
   sceneTransitionSchema,
+  sourceMaterialSchema,
   videoPlaybackSchema,
 } from '../src/project.ts';
 import {pronunciationsSchema} from '../src/pronunciation.ts';
@@ -28,6 +29,7 @@ import {idPattern} from './jobs.ts';
 export const exportRequest = z.object({
   title: projectTitle,
   artDirection: artDirectionSchema.optional(),
+  sourceMaterial: sourceMaterialSchema.optional(),
   aspectRatio: aspectRatioSchema.default(defaultAspectRatio),
   exportQuality: exportQualitySchema.optional(),
   musicVolume: z.number().min(0).max(1).optional(),
@@ -68,6 +70,7 @@ export const paidRequest = z.object({
   storyTemplate: storyTemplateSchema,
   storyBeats: storyBeatsSchema.optional(),
   artDirection: artDirectionSchema.optional(),
+  sourceMaterial: sourceMaterialSchema.optional(),
   targetDurationSeconds: z.number().int().min(15).max(180).default(45),
   board: paidBoardSchema.optional(),
   video: z.boolean().default(false),
@@ -106,6 +109,7 @@ export type PaidRequest = z.infer<typeof paidRequest>;
 export const localMode = z.object({mode: z.enum(['direct', 'plan', 'prepare'])});
 export const localGenerationRequest = localSettings.extend({
   topic: localTopic,
+  sourceMaterial: sourceMaterialSchema.optional(),
   mode: z.enum(['direct', 'plan']),
   forceRegenerate: z.boolean().default(false),
 });

@@ -54,6 +54,43 @@ test('unversioned prepared projects preserve editable metadata when saved again'
   });
 });
 
+test('source material and claim review status survive project, storyboard, and folder round-trips', async () => {
+  const sourceMaterial = 'https://example.test/source - An exact source passage.';
+  const draft = {
+    title: 'Sourced short',
+    sourceMaterial,
+    scenes: [
+      {
+        id: 'scene-id',
+        name: 'Opening',
+        narration: 'A sourced fact.',
+        sources: 'Source passage for this claim.',
+        sourceVerified: false,
+      },
+    ],
+  };
+  const storyboard = exportStoryboard(draft);
+  assert.equal(storyboard.sourceMaterial, sourceMaterial);
+  assert.equal(storyboard.scenes[0].sourceVerified, false);
+  assert.equal(storyboardSchema.parse(storyboard).sourceMaterial, sourceMaterial);
+
+  const project = projectSchema.parse({
+    title: 'Sourced short',
+    sourceMaterial,
+    scenes: [{...scene, sourceVerified: false}],
+  });
+  const files = [
+    new File([JSON.stringify(project)], 'project.json'),
+    new File(['image'], 'scene-1.jpg'),
+    new File(['audio'], 'scene-1.wav'),
+  ];
+  for (const file of files.slice(1))
+    Object.defineProperty(file, 'webkitRelativePath', {value: `assets/${file.name}`});
+  const imported = await importFolder(files);
+  assert.equal(imported.sourceMaterial, sourceMaterial);
+  assert.equal(imported.scenes[0].sourceVerified, false);
+});
+
 test('video trim and playback settings persist and reject invalid ranges', () => {
   const video = {
     ...scene,
@@ -512,6 +549,7 @@ test('opening an editable draft preserves shared and per-scene generation metada
           version: 1,
           title: 'Editable draft',
           artDirection: 'Soft watercolor.',
+          sourceMaterial: 'https://example.test/source - A saved source passage.',
           scenes: [
             {
               id: '123e4567-e89b-42d3-a456-426614174000',
@@ -520,6 +558,8 @@ test('opening an editable draft preserves shared and per-scene generation metada
               artDirectionOverride: 'Charcoal outlines.',
               targetSeconds: 8,
               speechSeconds: 9,
+              sources: 'Claim checked against the passage.',
+              sourceVerified: false,
             },
           ],
         }),
@@ -528,9 +568,12 @@ test('opening an editable draft preserves shared and per-scene generation metada
     ),
   );
   assert.equal(draft.artDirection, 'Soft watercolor.');
+  assert.equal(draft.sourceMaterial, 'https://example.test/source - A saved source passage.');
   assert.equal(draft.scenes[0].artDirectionOverride, 'Charcoal outlines.');
   assert.equal(draft.scenes[0].targetSeconds, 8);
   assert.equal(draft.scenes[0].speechSeconds, 9);
+  assert.equal(draft.scenes[0].sources, 'Claim checked against the passage.');
+  assert.equal(draft.scenes[0].sourceVerified, false);
 });
 
 test('selected narration rewrites preserve surrounding text and reject stale edits', () => {
@@ -586,9 +629,11 @@ test('scene changes invalidate only dependent voice and preserve reusable assets
     media,
     voice,
     captions: [...scene.captions],
+    sourceVerified: true,
   };
   const narrationChanged = patchSceneWithInvalidation(original, {narration: 'New narration.'});
   assert.equal(narrationChanged.voiceOutdated, true);
+  assert.equal(narrationChanged.sourceVerified, false);
   assert.equal(narrationChanged.voice, voice);
   assert.equal(narrationChanged.captions, original.captions);
   assert.equal(narrationChanged.media, media);
@@ -606,6 +651,10 @@ test('scene changes invalidate only dependent voice and preserve reusable assets
   assert.equal(captionChanged.voiceOutdated, undefined);
   assert.equal(captionChanged.voice, voice);
   assert.equal(captionChanged.media, media);
+  assert.equal(captionChanged.sourceVerified, true);
+
+  const sourcesChanged = patchSceneWithInvalidation(original, {sources: 'Updated source notes.'});
+  assert.equal(sourcesChanged.sourceVerified, false);
 
   const visualChanged = patchSceneWithInvalidation(original, {
     imagePrompt: 'A new visual prompt.',
